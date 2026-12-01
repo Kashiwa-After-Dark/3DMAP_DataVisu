@@ -6,12 +6,11 @@ export function buildMeshInspectionGroups(width, height, details, onDeck) {
     ? JSON.stringify([detail.source, [...new Set(detail.records.map(({ id }) => id))].sort()]) : null;
   const keys = Array.from(ids, (_, index) => keyFor(details.get(index)));
   for (let start = 0; start < ids.length; start++) {
-    if (!onDeck[start] || ids[start]) continue;
-    const id = groups.length;
-    groups.push(details.get(start) ?? { source: null, records: [] });
-    ids[start] = id;
     const key = keys[start];
-    if (key === null) continue;
+    if (!onDeck[start] || ids[start] || key === null) continue;
+    const id = groups.length;
+    groups.push(details.get(start));
+    ids[start] = id;
     const frontier = [start];
     for (let i = 0; i < frontier.length; i++) {
       const cell = frontier[i], x = cell % width;

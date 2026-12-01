@@ -5,14 +5,14 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { COLORS } from "./config.js";
 import { fitDistance, orthographicSpan } from "./cameraFit.js";
-import { GAME_STYLE, gameFogRange } from "./gameAppearance.js";
+import { GAME_STYLE, TERRACE_NIGHT, gameFogRange } from "./gameAppearance.js?v=20261129-night1";
 import { createAutoCamera } from "./autoCamera.js?v=20261116-monitor1";
 import { createCameraFocus } from "./cameraFocus.js?v=observation-focus1";
 import { observationFocusView } from "./observationFocusView.js";
 import { terrace2dDetailFrame } from "./focused2dFrame.js?v=20261123-detail2d1";
 import { initial3dView } from "./initial3dView.js?v=20261123-deck-view1";
 
-export function createTerraceView(canvas, onViewChange, { zoomLocked = false, returnAngle = false } = {}) {
+export function createTerraceView(canvas, onViewChange, { zoomLocked = false, returnAngle = false, night = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "default" });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.localClippingEnabled = true;
@@ -20,13 +20,15 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(COLORS.background);
+  const lighting = (mode) => night && mode === "3d" ? TERRACE_NIGHT : GAME_STYLE;
+  const initial = lighting("3d");
+  scene.background = new THREE.Color(initial.background ?? COLORS.background);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = GAME_STYLE.exposure;
-  canvas.style.filter = GAME_STYLE.filter;
-  const fillLight = new THREE.HemisphereLight(GAME_STYLE.skyColor, GAME_STYLE.groundColor, GAME_STYLE.fillIntensity);
+  canvas.style.filter = initial.filter;
+  const fillLight = new THREE.HemisphereLight(initial.skyColor, initial.groundColor, GAME_STYLE.fillIntensity);
   scene.add(fillLight);
-  const keyLight = new THREE.DirectionalLight(GAME_STYLE.sunColor, GAME_STYLE.sunIntensity);
+  const keyLight = new THREE.DirectionalLight(initial.sunColor, GAME_STYLE.sunIntensity);
   keyLight.position.set(-8, 18, 10);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.setScalar(window.innerWidth <= 760 ? 1024 : 2048);
@@ -170,6 +172,13 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
   }
   function setMode(next) {
     mode = next;
+    const style = lighting(mode);
+    scene.background.set(style.background ?? COLORS.background);
+    canvas.style.filter = style.filter;
+    fillLight.color.set(style.skyColor);
+    fillLight.groundColor.set(style.groundColor);
+    keyLight.color.set(style.sunColor);
+    scene.fog?.color.set(style.fogColor);
     if (zoomLocked) {
       renderer.shadowMap.enabled = mode === "3d";
       if (renderer.shadowMap.enabled) refreshShadows();
@@ -261,7 +270,7 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
     Object.assign(keyLight.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 0.1, far: radius * 5 });
     keyLight.shadow.camera.updateProjectionMatrix();
     const fogRange = gameFogRange(radius);
-    scene.fog = new THREE.Fog(GAME_STYLE.fogColor, fogRange.near, fogRange.far);
+    scene.fog = new THREE.Fog(lighting(mode).fogColor, fogRange.near, fogRange.far);
     refreshShadows();
     reset();
   }, invalidate() { dirty = true; } };

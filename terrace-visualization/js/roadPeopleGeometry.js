@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { routeBetweenEdges } from "./roadPeopleModel.js?v=20261119-gates1";
 import { streamlineRoad, offsetRoad } from "./roadPeopleTrajectories.js?v=20261119-plaza1";
 import { rectilinearRoute, separateArrowLane } from "./routeArrowModel.js?v=20261123-stop-motion1";
+import { createFloorHeightIndex } from "./floorHeightIndex.js";
 
 // The GLB exports triangulated faces without named gates. These identify
 // the midpoints of the authored terminal edges, not GPS observations.
@@ -17,9 +18,34 @@ function walkingWidth({ x, z }) {
   return THREE.MathUtils.smoothstep(distance, 0, 0.9);
 }
 
+function createDeckHeight(floors) {
+  if (floors.some(({ material, geometry, isInstancedMesh, isSkinnedMesh, isBatchedMesh }) =>
+    !material || Array.isArray(material) || !geometry?.attributes.position || isInstancedMesh || isSkinnedMesh || isBatchedMesh ||
+    geometry.morphAttributes.position?.length || geometry.drawRange.start || geometry.drawRange.count !== Infinity)) {
+    const ray = new THREE.Raycaster();
+    ray.ray.direction.set(0, -1, 0);
+    return (x, z) => {
+      ray.ray.origin.set(x, 2, z);
+      return ray.intersectObjects(floors, false)[0]?.point.y;
+    };
+  }
+  const faces = [];
+  for (const mesh of floors) {
+    const { attributes: { position }, index } = mesh.geometry;
+    const orientation = Math.sign(mesh.matrixWorld.determinant());
+    for (let i = 0; i + 2 < (index?.count ?? position.count); i += 3) {
+      const points = [i, i + 1, i + 2].map((offset) => new THREE.Vector3().fromBufferAttribute(
+        position, index ? index.getX(offset) : offset).applyMatrix4(mesh.matrixWorld));
+      const [a, b, c] = points;
+      const front = ((b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z)) * orientation > 0;
+      if (mesh.material.side === THREE.DoubleSide || (mesh.material.side === THREE.BackSide ? !front : front)) faces.push(points);
+    }
+  }
+  return createFloorHeightIndex(faces);
+}
+
 export function createRoadPeoplePaths(triangles, floors, obstacles, benches = [], clearance = 0) {
-  const ray = new THREE.Raycaster();
-  ray.ray.direction.set(0, -1, 0);
+  const deckHeight = createDeckHeight(floors);
   const walkingObstacles = [...obstacles, ...benches];
   const rim = Array.from({ length: 8 }, (_, index) => {
     const angle = index * Math.PI / 4;
@@ -32,10 +58,6 @@ export function createRoadPeoplePaths(triangles, floors, obstacles, benches = []
     });
     return sides.every((v) => v >= -1e-6) || sides.every((v) => v <= 1e-6);
   });
-  function deckHeight(x, z) {
-    ray.ray.origin.set(x, 2, z);
-    return ray.intersectObjects(floors, false)[0]?.point.y;
-  }
   function floorAt(x, z, needsClearance = true) {
     if (!insideRoute(x, z) || walkingObstacles.some((b) => x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z)) return null;
     const y = deckHeight(x, z);

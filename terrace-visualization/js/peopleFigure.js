@@ -2,7 +2,7 @@
  * ファイル概要: 提供イラストの連番・静止画と予備の人影を、カメラ追従の平面として描く。
  */
 import * as THREE from "three";
-import { PEOPLE_ILLUSTRATIONS } from "./peopleIllustrations.js?v=20261118-tagged-protest1";
+import { PEOPLE_ILLUSTRATIONS } from "./peopleIllustrations.js?v=20261128-webp1";
 
 function silhouetteTexture(motion, frame) {
   const canvas = document.createElement("canvas");
@@ -49,40 +49,61 @@ function silhouetteTexture(motion, frame) {
 export function createFigureFactory(onTextureReady = () => {}) {
   const materials = new Map();
   const loader = new THREE.TextureLoader();
+  const textureLoads = new Map();
+  const usedTextures = new Set();
   const loadingMaterial = new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false });
   const spriteMaterial = (map) => new THREE.SpriteMaterial({ map, color: 0xffffff, transparent: true, alphaTest: 0.12, depthWrite: false, toneMapped: false });
+  function loadTexture(path, onLoad) {
+    let texture;
+    const ready = new Promise((resolve) => {
+      texture = loader.load(new URL(path, import.meta.url).href, () => {
+        onLoad();
+        onTextureReady();
+        resolve(true);
+      }, undefined, (error) => {
+        console.warn("人物イラストを読み込めませんでした", path, error);
+        resolve(false);
+      });
+    });
+    textureLoads.set(path, ready);
+    return texture;
+  }
   function atlasFrames(asset) {
+    const { columns, rows, tiles, gutter = 0, mirrored } = asset.atlas;
     let ready = false;
-    const atlas = loader.load(new URL(asset.frames[0], import.meta.url).href, () => {
+    const atlas = loadTexture(asset.frames[0], () => {
       ready = true;
-      for (const frame of frames) frame.normal.map.needsUpdate = true;
-      onTextureReady();
-    }, undefined, (error) => console.warn("人物イラストを読み込めませんでした", asset.frames[0], error));
+      for (const texture of textures) texture.needsUpdate = true;
+    });
     atlas.colorSpace = THREE.SRGBColorSpace;
     const materials = new Map();
-    const frames = asset.tiles.map(([x, y]) => {
-      const key = x + y * 2;
+    const textures = [];
+    function tileMaterial(x, y, flip) {
+      const tile = atlas.clone();
+      const width = (1 - 2 * gutter) / columns;
+      tile.repeat.set(flip ? -width : width, (1 - 2 * gutter) / rows);
+      tile.offset.set((x + (flip ? 1 - gutter : gutter)) / columns, (y + gutter) / rows);
+      textures.push(tile);
+      return spriteMaterial(tile);
+    }
+    return tiles.map(([x, y]) => {
+      const key = x + y * columns;
       if (!materials.has(key)) {
-        const tile = atlas.clone();
-        tile.repeat.set(0.5, 0.5);
-        tile.offset.set(x / 2, y / 2);
-        const material = spriteMaterial(tile);
-        materials.set(key, { normal: material, mirrored: material, get ready() { return ready; } });
+        const normal = tileMaterial(x, y, false);
+        materials.set(key, { normal, mirrored: mirrored ? tileMaterial(x, y, true) : normal, get ready() { return ready; } });
       }
       return materials.get(key);
     });
-    return frames;
   }
   function imageFrames(asset) {
-    if (asset.tiles) return atlasFrames(asset);
+    if (asset.atlas) return atlasFrames(asset);
     return asset.frames.map((path) => {
       let mirrored;
       let ready = false;
-      const texture = loader.load(new URL(path, import.meta.url).href, () => {
+      const texture = loadTexture(path, () => {
         if (mirrored) mirrored.needsUpdate = true;
         ready = true;
-        onTextureReady();
-      }, undefined, (error) => console.warn("人物イラストを読み込めませんでした", path, error));
+      });
       texture.colorSpace = THREE.SRGBColorSpace;
       mirrored = texture.clone();
       mirrored.repeat.x = -1;
@@ -93,6 +114,7 @@ export function createFigureFactory(onTextureReady = () => {}) {
   function create(color, height, motion, illustration = null) {
     // Flat sprites follow the active camera without changing their ground positions.
     const asset = PEOPLE_ILLUSTRATIONS[illustration];
+    if (asset) for (const path of asset.frames) usedTextures.add(path);
     const key = asset ? illustration : `fallback:${motion}`;
     if (!materials.has(key)) materials.set(key, asset ? imageFrames(asset) : [0, 1, 2].map((frame) => {
       const material = new THREE.SpriteMaterial({ map: silhouetteTexture(motion, frame), color: 0x152027, transparent: true, alphaTest: 0.25, depthWrite: false, toneMapped: false });
@@ -125,5 +147,21 @@ export function createFigureFactory(onTextureReady = () => {}) {
       },
     };
   }
-  return { create };
+  return {
+    create,
+    preload() {
+      for (const [key, asset] of Object.entries(PEOPLE_ILLUSTRATIONS)) {
+        if (!materials.has(key)) materials.set(key, imageFrames(asset));
+      }
+    },
+    async waitForTextures(onProgress = () => {}) {
+      const pending = [...usedTextures].map((path) => textureLoads.get(path));
+      let finished = 0;
+      onProgress(0, pending.length);
+      await Promise.all(pending.map(async (ready) => {
+        if (!await ready) throw new Error("Could not load initial people illustrations");
+        onProgress(++finished, pending.length);
+      }));
+    },
+  };
 }

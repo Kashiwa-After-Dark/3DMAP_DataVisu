@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Kiwi+Maru&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=20261123-deck-legend1" />
+    <link rel="stylesheet" href="./style.css?v=20261201-dial-thin1" />
     <script type="importmap">
       {
         "imports": {
@@ -22,9 +22,33 @@
   <body>
     <main id="app" class="model-only">
       <canvas id="map" aria-label="テラス周辺の拡大3Dマップ"></canvas>
+      <button id="terrace-guide-toggle" type="button" aria-label="解説" data-tooltip="解説" aria-expanded="false" aria-controls="terrace-guide" hidden><i data-view-icon="book-open" aria-hidden="true"></i></button>
+      <div id="terrace-guide-markers" aria-hidden="true" hidden></div>
+      <section id="terrace-guide" aria-label="テラスの解説" hidden>
+        <div aria-live="polite" aria-atomic="true">
+          <div class="terrace-guide-meta">
+            <p class="terrace-guide-step"></p>
+            <progress aria-label="解説の進み具合"></progress>
+          </div>
+          <h2></h2>
+          <p class="terrace-guide-text"></p>
+          <p class="terrace-guide-note" hidden></p>
+        </div>
+        <div class="terrace-guide-actions">
+          <button type="button" data-guide-previous>戻る</button>
+          <button type="button" data-guide-playback>一時停止</button>
+          <button type="button" data-guide-next>次へ</button>
+          <button type="button" data-guide-close>閉じる</button>
+        </div>
+      </section>
       <div class="model-mode-tools" hidden>
       <nav class="model-screen-navigation" aria-label="画面切り替え">
-        <a href="../space-time-cube/" aria-label="タイムキューブ" data-tooltip="タイムキューブ"><i data-view-icon="route"></i></a>
+        <a href="../space-time-cube/" aria-label="タイムキューブ" data-tooltip="タイムキューブ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 2.5 21 7.5V16.5L12 21.5 3 16.5V7.5L12 2.5ZM3 7.5l9 5 9-5M12 18.5v3" />
+            <polyline points="6,15.8 9,13.6 12.8,16.7 18,11.8" />
+          </svg>
+        </a>
         <a href="../statistics/" aria-label="統計" data-tooltip="統計"><i data-view-icon="chart-no-axes-combined"></i></a>
       </nav>
       <nav class="model-view-switch" aria-label="表示切り替え">
@@ -42,9 +66,9 @@
             <text x="70" y="137">22</text><text x="15" y="74">24</text>
             <path d="M105 35l5 -5 M105 105l5 5 M35 105l-5 5"/>
           </svg>
-          <button type="button" data-people-period="0" aria-pressed="true" aria-label="18–20"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="period-arc-track" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09"/><path class="period-arc-progress" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09" pathLength="100" stroke-dasharray="0 100"/></svg></button>
-          <button type="button" data-people-period="1" aria-pressed="false" aria-label="20–22"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="period-arc-track" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09"/><path class="period-arc-progress" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09" pathLength="100" stroke-dasharray="0 100"/></svg></button>
-          <button type="button" data-people-period="2" aria-pressed="false" aria-label="22–24"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="period-arc-track" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09"/><path class="period-arc-progress" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09" pathLength="100" stroke-dasharray="0 100"/></svg></button>
+          <button type="button" data-people-period="0" aria-pressed="true" aria-label="18–20"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="period-arc-track" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09"/><path class="period-arc-progress" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09" pathLength="100" stroke-dasharray="0 100"/><path class="period-arc-hit" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09"/></svg></button>
+          <button type="button" data-people-period="1" aria-pressed="false" aria-label="20–22"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="period-arc-track" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09"/><path class="period-arc-progress" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09" pathLength="100" stroke-dasharray="0 100"/><path class="period-arc-hit" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09"/></svg></button>
+          <button type="button" data-people-period="2" aria-pressed="false" aria-label="22–24"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="period-arc-track" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09"/><path class="period-arc-progress" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09" pathLength="100" stroke-dasharray="0 100"/><path class="period-arc-hit" d="M81.91 25.57 A46 46 0 0 1 114.43 58.09"/></svg></button>
           <div class="period-dial-center">
             <span id="selected-people-period" aria-hidden="true">18–20</span>
             <button type="button" id="people-demo-pause" aria-label="時間帯の自動送りを一時停止" disabled><i data-period-icon="pause"></i></button>
@@ -53,11 +77,22 @@
       </section>
       <section id="terrace-sankey" aria-label="サンキー図" hidden>
         <div class="sankey-layout">
+          <div class="sankey-controls" role="group" aria-label="サンキー図の表示">
+            <button type="button" id="sankey-all-time" aria-pressed="false">全時間</button>
+            <button type="button" id="sankey-all-data" aria-pressed="false" title="デッキ以外も含めた調査記録を表示">すべてのデータ</button>
+          </div>
           <div class="sankey-scroll" role="region" aria-label="サンキー図の表示領域">
             <div class="sankey-mount"><p class="sankey-status">観察データを読み込み中</p></div>
           </div>
         </div>
         <span class="sankey-tooltip" aria-hidden="true" hidden></span>
+        <section class="sankey-details" aria-labelledby="sankey-details-title" hidden>
+          <header><h2 id="sankey-details-title"></h2><button type="button" class="sankey-details-close" aria-label="詳細を閉じる">×</button></header>
+          <div class="sankey-details-body">
+            <ol></ol>
+            <button type="button" class="sankey-details-more">さらに表示</button>
+          </div>
+        </section>
       </section>
       <ul class="terrace-activity-legend" aria-label="行動メッシュの凡例" hidden></ul>
       <section id="terrace-inspection" aria-label="観察記録の詳細" hidden>
@@ -114,9 +149,43 @@
         <label class="context-toggle"><input id="show-context" type="checkbox" checked /><span>駅・プラザを表示</span></label>
         <output id="view-status">斜め視点</output>
       </footer>
-      <div class="load-state" id="load-state" role="status"><span class="spinner"></span><p id="load-message">地図を読み込み中</p><button id="retry" type="button" hidden>再読み込み</button></div>
+      <p id="prepare-2d" role="status" hidden></p>
+      <section class="load-state terrace-loading" id="load-state" aria-labelledby="load-title">
+        <div class="terrace-loading-content">
+          <div class="terrace-loading-header">
+            <span class="spinner" aria-hidden="true"></span>
+            <h1 id="load-title">テラスを読み込み中</h1>
+          </div>
+          <p id="load-message" role="status">画面を起動中</p>
+          <div class="terrace-loading-progress">
+            <label for="load-progress">全体の進捗</label>
+            <strong id="load-percent" aria-hidden="true">0%</strong>
+            <progress id="load-progress" max="100" value="0"></progress>
+          </div>
+          <div class="terrace-loading-columns" aria-hidden="true"><span>工程</span><span>進捗</span></div>
+          <ol class="terrace-loading-stages" aria-label="読み込みの工程">
+            <li data-load-stage="startup" aria-current="step"><span>画面の起動</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="download"><span>3D模型のダウンロード</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="decode"><span>模型・テクスチャの展開</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="layers"><span>輪郭線・地図レイヤーの準備</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="records"><span>観察データの取得</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="details"><span>人型イラスト・文字の準備</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="draw"><span>地図の初回描画</span><span class="load-stage-percent">0%</span></li>
+          </ol>
+          <button id="retry" type="button" hidden>再読み込み</button>
+        </div>
+      </section>
       <noscript><p class="noscript">地図を表示するにはJavaScriptを有効にしてください。</p></noscript>
     </main>
-    <script type="module" src="./js/modelOnly.js?v=20261123-deck-legend1"></script>
+    <script type="module">
+      import("./js/modelOnly.js?v=20261202-grain-flow1").catch((error) => {
+        console.error("Terrace startup failed", error);
+        document.querySelector("#load-state").classList.add("is-error");
+        document.querySelector("#load-title").textContent = "テラスを開けませんでした";
+        document.querySelector("#load-message").textContent = "画面の起動に失敗しました。";
+        document.querySelector("#retry").hidden = false;
+      });
+      document.querySelector("#retry").addEventListener("click", () => location.reload());
+    </script>
   </body>
 </html>

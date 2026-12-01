@@ -2,8 +2,8 @@
 import * as THREE from "three";
 import { readPeopleAreas } from "./peopleRegionGeometry.js";
 import { activityLegend, summarizeRingActivities } from "./ringActivityModel.js";
-import { aggregateMesh, createMeshGrid, createActivityMosaic } from "./activityMeshModel.js?v=impression-dial1";
-import { buildMeshInspectionGroups } from "./meshInspectionGroups.js";
+import { aggregateMesh, createMeshGrid, createActivityMosaic } from "./activityMeshModel.js?v=20261124-local-cells1";
+import { buildMeshInspectionGroups } from "./meshInspectionGroups.js?v=20261124-mesh-fringe1";
 
 const FADE_MS = 650;
 
@@ -26,7 +26,7 @@ const SAMPLE_CELL = `
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, dimensions))) return vec4(0.0);
     vec2 at = (floor(uv) + 0.5) / dimensions;
     vec4 next = texture2D(cells, at);
-    if (cellBlend >= 1.0) return next;
+    if (cellBlend >= 1.0 || next.a == 0.0) return next;
     vec4 prev = texture2D(previousCells, at);
     float alpha = mix(prev.a, next.a, cellBlend);
     vec3 rgb = mix(prev.rgb * prev.a, next.rgb * next.a, cellBlend) / max(alpha, 0.001);
@@ -38,6 +38,17 @@ const GRID_FRAGMENT = `
   uniform sampler2D groupIds;
   uniform float hoverGroup;
   uniform float selectedGroup;
+  vec4 neighborTint(vec2 cell) {
+    // Use one recorded color per cell, with a stable order for ties.
+    vec4 tint = activityCell(cell + vec2(-1.0, 0.0));
+    vec4 right = activityCell(cell + vec2(1.0, 0.0));
+    vec4 top = activityCell(cell + vec2(0.0, -1.0));
+    vec4 bottom = activityCell(cell + vec2(0.0, 1.0));
+    if (right.a > tint.a) tint = right;
+    if (top.a > tint.a) tint = top;
+    if (bottom.a > tint.a) tint = bottom;
+    return tint;
+  }
   float groupAt(vec2 cell) {
     if (any(lessThan(cell, vec2(0.0))) || any(greaterThanEqual(cell, dimensions))) return 0.0;
     vec2 encoded = floor(texture2D(groupIds, (cell + 0.5) / dimensions).rg * 255.0 + 0.5);
@@ -45,21 +56,26 @@ const GRID_FRAGMENT = `
   }
   void main() {
     vec2 uv = (deckPosition - origin) / stepSize;
+    vec2 cell = floor(uv);
+    vec2 part = fract(uv);
     vec2 pixel = max(fwidth(uv), vec2(0.0001));
     vec2 edge = abs(fract(uv - 0.5) - 0.5) / pixel;
     float line = (1.0 - smoothstep(0.12, 0.82, min(edge.x, edge.y))) * 0.38;
     vec4 tint = activityCell(uv);
     float fill = max(0.20, tint.a * 0.73);
     vec3 fillColor = tint.a > 0.0 ? tint.rgb : vec3(0.47);
+    if (tint.a == 0.0) {
+      vec4 nearby = neighborTint(cell);
+      fillColor = mix(fillColor, nearby.rgb, 0.70 * nearby.a);
+      fill += 0.10 * nearby.a;
+    }
     float alpha = line + fill * (1.0 - line);
     vec3 color = (vec3(0.27) * line + fillColor * fill * (1.0 - line)) / max(0.001, alpha);
-    vec2 cell = floor(uv);
     float id = groupAt(cell);
     bool selected = id > 0.0 && id == selectedGroup;
     bool hovered = id > 0.0 && id == hoverGroup;
     float border = 0.0;
     if (hovered || selected) {
-      vec2 part = fract(uv);
       float distanceToEdge = 10000.0;
       if (groupAt(cell + vec2(-1.0, 0.0)) != id) distanceToEdge = min(distanceToEdge, part.x / pixel.x);
       if (groupAt(cell + vec2(1.0, 0.0)) != id) distanceToEdge = min(distanceToEdge, (1.0 - part.x) / pixel.x);
@@ -206,10 +222,8 @@ export function createActivityMeshLayer(view, model, project = null, onLegendCha
         const color = palette.get(tag);
         if (!color) continue;
         if (onDeck[index]) visibleTags.add(tag);
-        pixels.set([color.r * 255, color.g * 255, color.b * 255,
-          source === "estimated" ? 91 : source === "code" ? 172 : 235], index * 4);
-        let evidence = exactRecords.get(sourceCell) ?? approximateRecords.get(sourceCell) ?? [];
-        if (source === "estimated") evidence = evidence.filter((record) => record.activityCategories.some(({ id }) => id === tag));
+        pixels.set([color.r * 255, color.g * 255, color.b * 255, source === "code" ? 172 : 235], index * 4);
+        const evidence = exactRecords.get(sourceCell) ?? approximateRecords.get(sourceCell) ?? [];
         details.set(index, { source, records: evidence });
       }
       ({ ids, groups } = buildMeshInspectionGroups(grid.width, grid.height, details, onDeck));
