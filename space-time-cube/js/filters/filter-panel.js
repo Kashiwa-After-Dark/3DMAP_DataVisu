@@ -30,7 +30,7 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
 
   const content = document.createElement("div");
   content.className = "legend-filter__content";
-  const toggle = makePanelToggle();
+  const toggle = root.querySelector(".legend-filter__toggle") || makePanelToggle();
   const tabList = makeTabList();
   const filterPanel = document.createElement("div");
   filterPanel.className = "legend-filter__panel legend-filter__panel--filter";
@@ -101,7 +101,7 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
       button.setAttribute("aria-expanded", String(selected && !root.classList.contains("is-stored")));
       button.tabIndex = selected ? 0 : -1;
     }
-    scheduleSettingsTabPosition();
+    syncSettingsTabPosition();
   };
   const setStored = (stored) => {
     root.classList.toggle("is-stored", Boolean(stored));
@@ -111,21 +111,20 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
       const expanded = !stored && button.dataset.filterTab === activeTab;
       button.setAttribute("aria-expanded", String(expanded));
     }
-    scheduleSettingsTabPosition();
+    syncSettingsTabPosition();
   };
   const syncSettingsTabPosition = () => {
     const settingsTab = document.querySelector(".toolbar-menu--settings");
     if (!settingsTab) return;
-    const anchor = root.classList.contains("is-stored") ? toggle : root;
-    const bottom = anchor.getBoundingClientRect().bottom;
-    settingsTab.style.top = `${Math.round(bottom + 8)}px`;
-  };
-  const scheduleSettingsTabPosition = () => {
-    window.requestAnimationFrame(syncSettingsTabPosition);
+    if (root.classList.contains("is-stored")) {
+      settingsTab.style.removeProperty("top");
+      return;
+    }
+    settingsTab.style.top = `${root.offsetTop + root.offsetHeight + 8}px`;
   };
   setActiveTab(activeTab);
   setStored(root.classList.contains("is-stored"));
-  window.addEventListener("resize", scheduleSettingsTabPosition);
+  window.addEventListener("resize", syncSettingsTabPosition);
   syncCountRangeUi(root);
   root.addEventListener("click", (event) => {
     if (event.target.closest(".legend-filter__toggle")) {
