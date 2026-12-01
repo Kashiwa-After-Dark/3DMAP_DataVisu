@@ -73,6 +73,16 @@ test("adjacent matching records group regardless of order, but holes and differe
   assert.deepEqual(groups[ids[0]], details.get(0));
 });
 
+test("empty deck cells beside records do not receive an inspection group", () => {
+  const details = new Map([
+    [0, { source: "code", records: [{ id: "a" }] }],
+    [1, { source: "code", records: [] }],
+  ]);
+  const { ids, groups } = buildMeshInspectionGroups(2, 2, details, [1, 1, 1, 1]);
+  assert.deepEqual([...ids], [1, 0, 0, 0]);
+  assert.equal(groups.length, 2);
+});
+
 const tags = (...entries) => new Map(entries.map(([tag, count]) => [tag, { tag, count }]));
 
 test("an eight-cell-square area shows both categories in their actual proportions", () => {
@@ -86,12 +96,12 @@ test("an eight-cell-square area shows both categories in their actual proportion
   }
 });
 
-test("exact coordinates win, empty interior borrows context, and the outer arms stay gray", () => {
+test("exact coordinates win and unsupported cells stay gray even inside the activity area", () => {
   const exact = new Map([[1, tags(["walk", 1])]]);
   const approx = new Map([[1, tags(["talk", 1])]]);
   const mosaic = createActivityMosaic(grid, exact, approx, (x) => x > 1 && x < 7);
   assert.deepEqual(mosaic.get(1), { tag: "walk", source: "coordinate", sourceCell: 1 });
-  assert.deepEqual(mosaic.get(2), { tag: "walk", source: "estimated", sourceCell: 1 });
+  assert.equal(mosaic.has(2), false);
   assert.equal(mosaic.has(0), false);
   assert.equal(mosaic.has(7), false);
   assert.equal(createActivityMosaic(grid, new Map(), new Map()).size, 0);
@@ -99,17 +109,31 @@ test("exact coordinates win, empty interior borrows context, and the outer arms 
   assert.equal(isTerraceActivityArea(11), false);
 });
 
-test("uneven mixes preserve rare colors and can use adjacent cells without claiming precise data there", () => {
+test("uneven mixes preserve rare colors where there is room but do not borrow unrelated cells", () => {
   const mixed = tags(["talk", 40], ["rest", 1], ["photo", 1]);
   const cells = createActivityMosaic(grid, new Map([[1, mixed]]), new Map(), () => true, undefined,
     Uint8Array.from({ length: 64 }, (_, index) => [1, 2, 3].includes(index)));
-  assert.deepEqual([...cells.values()].map(({ tag }) => tag), ["talk", "photo", "rest"]);
+  assert.deepEqual([...cells.values()].map(({ tag }) => tag), ["talk"]);
   assert.equal(cells.get(1).source, "coordinate");
-  assert.equal(cells.get(3).source, "estimated");
-  assert.equal(cells.get(3).sourceCell, 1);
+  assert.equal(cells.has(3), false);
   assert.equal(cells.has(0), false);
   const area = createActivityMosaic(grid, new Map(), new Map(Array.from({ length: 8 }, (_, index) => [index, mixed])));
   assert.equal(new Set([...area.values()].map(({ tag }) => tag)).size, 3);
+});
+
+test("a nearby or broader place cannot color an empty monitor region", () => {
+  const monitor = { points: [{ x: 0, z: 0 }, { x: 1.5, z: 0 }, { x: 0, z: 1.5 }] };
+  const localAreas = new Map([["TR-02", [triangle]], ["TR-04", [monitor]]]);
+  const localGrid = createMeshGrid({ min: { x: 0, z: 0 }, max: { x: 4, z: 4 } }, localAreas, 1);
+  const monitorCell = localGrid.cellAt(0.5, 0.5);
+  const walkway = record({ x: 0.5, z: 0.5 }, ["TR-02"]);
+  const tagged = record(null, ["TR-04"]);
+  const previous = aggregateMesh([walkway, tagged], localGrid, localAreas, () => 0, (item) => item.point);
+  assert.deepEqual(previous.approximateRecords.get(monitorCell), [tagged]);
+  const current = aggregateMesh([walkway], localGrid, localAreas, () => 0, (item) => item.point);
+  assert.equal(current.exact.has(monitorCell), false);
+  assert.equal(createActivityMosaic(localGrid, current.exact, current.approximate).has(monitorCell), false);
+  assert.equal(current.approximate.has(localGrid.cellAt(1.5, 0.5)), true);
 });
 
 test("selecting an API tag does not count unrelated or untagged records", () => {

@@ -9,7 +9,7 @@ const ROUTE_API_URL = "https://idzkmlbjcxhhneqbgcfy.supabase.co/functions/v1/pub
 
 export { PUBLIC_SURVEY_DATE };
 
-export async function fetchPublicRouteHistory(date = PUBLIC_SURVEY_DATE, language = 'ja') {
+export async function fetchPublicRouteHistory(date = PUBLIC_SURVEY_DATE, language = 'ja', { onResponse } = {}) {
   const url = new URL(ROUTE_API_URL);
   url.searchParams.set("date", date);
   url.searchParams.set('lang',language);
@@ -17,6 +17,7 @@ export async function fetchPublicRouteHistory(date = PUBLIC_SURVEY_DATE, languag
   if (!response.ok) {
     throw new Error(`Map API request failed (${response.status}): ${await response.text()}`);
   }
+  if (onResponse) await onResponse();
   const data = await response.json();
   if (!Array.isArray(data?.tracks) || !Array.isArray(data?.memos)) {
     throw new Error("Map API returned an invalid dataset.");

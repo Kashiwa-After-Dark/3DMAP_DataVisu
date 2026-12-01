@@ -2,7 +2,7 @@
  * ファイル概要: 原本を変更せず、ゲーム風の設備材質と半透明建築の輪郭を表示用に作る。
  */
 import * as THREE from "three";
-import { CONTEXT_STYLE, CONSTRUCTION_STYLE, WALKWAY_ROOF_OPACITY, appearanceRole } from "./appearanceSettings.js?v=20261123-monitor2";
+import { CONTEXT_STYLE, CONSTRUCTION_STYLE, WALKWAY_ROOF_OPACITY, appearanceRole } from "./appearanceSettings.js?v=20261202-clear-route1";
 import { GAME_STYLE } from "./gameAppearance.js";
 
 function softenModelColors(material) {
@@ -30,12 +30,17 @@ export function createModelAppearance(model) {
     if (role === "region" || role === "station-monitor") continue;
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     const roles = materials.map((material) => appearanceRole(names, material.name));
+    if (roles.every((role) => role === "tactile-paving")) {
+      mesh.visible = false;
+      continue;
+    }
     const convert = (material, index) => {
       const role = roles[index];
       if (role === "context") return faceMaterial;
       const key = `${material.uuid}:${role}`;
       if (!materialCache.has(key)) {
         const copy = material.clone();
+        if (role === "tactile-paving") copy.visible = false;
         if ("roughness" in copy) copy.roughness = Math.max(GAME_STYLE.roughness, copy.roughness);
         if ("metalness" in copy) copy.metalness = Math.min(GAME_STYLE.maxMetalness, copy.metalness);
         if (role === "construction") {

@@ -1,9 +1,8 @@
 /** Draws model-anchored observer impressions in the 3D terrace. */
 import * as THREE from "three";
 import { readPeopleAreas } from "./peopleRegionGeometry.js";
-import { summarizePlaceImpressions } from "./impressionCloudModel.js";
+import { IMPRESSION_COLORS, summarizePlaceImpressions } from "./impressionCloudModel.js?v=20261126-calm-flow1";
 
-const PALETTE = ["#a2f5ec", "#ffabd3", "#d4bfff", "#fff0a7", "#a8d7ff"];
 const WEB_FONT = '64px "DotGothic16"';
 const FONT = `${WEB_FONT}, "Yu Gothic UI", Meiryo, sans-serif`;
 const SLOTS = [[0, 0], [-0.16, -1], [0.21, 1], [0.30, -2], [-0.34, 2], [-0.58, -1],
@@ -14,15 +13,34 @@ function shortenLabel(text) {
   return chars.length > 13 ? chars.slice(0, 12).join("") + "…" : text;
 }
 
+function loadImpressionFont(groups) {
+  const labels = [...groups.values()].flatMap((words) => words.map(({ text }) => shortenLabel(text)));
+  const glyphs = [...new Set(labels.join(""))].join("");
+  return glyphs ? document.fonts.load(WEB_FONT, glyphs).catch(() => []) : Promise.resolve([]);
+}
+
+export function prewarmImpressionFont(records) {
+  const initial = records.filter(({ period }) => period === 0);
+  const codes = new Set(initial.flatMap(({ placeCodes }) => placeCodes).filter((code) => code !== "TR-00"));
+  return loadImpressionFont(summarizePlaceImpressions(initial, codes));
+}
+
 function labelTexture(label) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   ctx.font = FONT;
-  canvas.width = Math.ceil(ctx.measureText(label).width) + 8;
+  canvas.width = Math.ceil(ctx.measureText(label).width) + 16;
   canvas.height = 80;
   ctx.font = FONT;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#11181d";
+  ctx.lineWidth = 8;
+  ctx.strokeText(label, 8, 62);
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 3;
+  ctx.strokeText(label, 8, 62);
   ctx.fillStyle = "#fff";
-  ctx.fillText(label, 4, 62);
+  ctx.fillText(label, 8, 62);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
@@ -101,6 +119,7 @@ export function createImpressionCloud(view, model, canvas, controls) {
     return true;
   });
   return {
+    getAnchor(code) { return anchors.get(code)?.clone(); },
     setVisible(visible) { layer.visible = visible; view.invalidate(); },
     async update(records) {
       const current = ++revision;
@@ -113,16 +132,14 @@ export function createImpressionCloud(view, model, canvas, controls) {
       const groups = summarizePlaceImpressions(records, anchors);
       if (!groups.size) return;
       // Canvas needs the relevant Japanese font subsets before it rasterizes the labels.
-      const labels = [...groups.values()].flatMap((words) => words.map(({ text }) => shortenLabel(text)));
-      const glyphs = [...new Set(labels.join(""))].join("");
-      const loaded = await document.fonts.load(WEB_FONT, glyphs).catch(() => []);
+      const loaded = await loadImpressionFont(groups);
       if (current !== revision) return;
       const cache = loaded.length ? textures : fallbackTextures;
       for (const [code, words] of groups) {
         const base = anchors.get(code).clone().add(new THREE.Vector3(0, 0.84, 0));
-        for (const [rank, { text, count }] of words.entries()) {
+        for (const [rank, { text, count, polarity }] of words.entries()) {
           const phase = Number(code.slice(3)) + rank;
-          const color = PALETTE[phase % PALETTE.length];
+          const color = IMPRESSION_COLORS[polarity];
           const label = shortenLabel(text);
           if (!cache.has(label)) cache.set(label, labelTexture(label));
           const { texture, aspect } = cache.get(label);

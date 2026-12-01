@@ -3,15 +3,29 @@
  */
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { createModelAppearance } from "./modelAppearance.js?v=20261123-soft-chroma2";
+import { createModelAppearance } from "./modelAppearance.js?v=20261202-clear-route1";
 import { STATION_MONITOR_NAME } from "./appearanceSettings.js?v=20261123-monitor2";
 import { shouldHideBuilding } from "./contextVisibility.js?v=20261113-station1";
 import { createStationOcclusion } from "./stationOcclusion.js";
 import { createPlaceRegions } from "./placeRegions.js?v=20261113-people1";
 import { MODEL_URL, FOCUS_OBJECTS, CONTEXT_OBJECTS, HIDDEN_OBJECTS, MODEL_GEOREFERENCED } from "./config.js?v=20261112-regions1";
 
-export async function loadTerraceModel(scene, onProgress, { stationOcclusion = false } = {}) {
-  const gltf = await new GLTFLoader().loadAsync(`${MODEL_URL}?v=20261123-monitor2`, onProgress);
+export async function loadTerraceModel(scene, onProgress, { stationOcclusion = false, onStage, onStageProgress } = {}) {
+  const loader = new GLTFLoader();
+  const url = `${MODEL_URL}?v=20261123-monitor2`;
+  let gltf;
+  if (onStage) {
+    if (onStageProgress) loader.register(() => ({
+      name: "TerraceLoadingProgress",
+      beforeRoot: () => onStageProgress(0.15, "模型の構造を読み取り済み・メッシュとテクスチャを展開中"),
+    }));
+    const buffer = await new THREE.FileLoader(loader.manager).setResponseType("arraybuffer").loadAsync(url, onProgress);
+    await onStage("decode");
+    gltf = await loader.parseAsync(buffer, new URL(".", MODEL_URL).href);
+    await onStage("layers");
+  } else {
+    gltf = await loader.loadAsync(url, onProgress);
+  }
   const model = gltf.scene;
   model.updateMatrixWorld(true);
   const focusMeshes = [];
@@ -31,6 +45,7 @@ export async function loadTerraceModel(scene, onProgress, { stationOcclusion = f
     object.receiveShadow = false;
   });
   const regions = createPlaceRegions(model);
+  if (onStageProgress) await onStageProgress(0.25, "場所コードの範囲を準備・表示範囲を計算中");
   const bounds = new THREE.Box3();
   model.traverseVisible((object) => {
     if (object.isMesh) bounds.union(new THREE.Box3().setFromObject(object));
@@ -67,6 +82,7 @@ export async function loadTerraceModel(scene, onProgress, { stationOcclusion = f
   const stationIsOccluded = stationOcclusion ? createStationOcclusion(station, focusMeshes) : null;
   createModelAppearance(model);
   scene.add(model);
+  if (onStageProgress) await onStageProgress(0.5, "模型の輪郭を準備・地図レイヤーを追加中");
   return {
     root: model, bounds, tourBounds, topDownBounds, deckBounds, focusMeshes, stationAnchor, monitorSurface, stationObject: station, georeferenced: MODEL_GEOREFERENCED,
     selectPlace: regions.select,

@@ -16,22 +16,27 @@ test("bench seat demos use saved bench meanings and are limited to matching obse
   assert.deepEqual(benchRepresentatives([other]), []);
 });
 
-test("all seven supplied illustrations have valid local PNG frames", () => {
+test("the seven illustrations use one lightweight transparent WebP each", () => {
   assert.equal(Object.keys(PEOPLE_ILLUSTRATIONS).length, 7);
-  let files = 0;
+  let totalBytes = 0;
   for (const [key, asset] of Object.entries(PEOPLE_ILLUSTRATIONS)) {
-    const animated = ["skate", "walk", "jk-dance"].includes(key);
-    assert.equal(asset.frames.length, animated ? 8 : 1);
-    assert.equal(asset.fps > 0, animated || Boolean(asset.tiles));
+    const frameCount = { skate: 8, walk: 8, "jk-dance": 8, protest: 4 }[key] ?? 1;
+    assert.equal(asset.frames.length, 1);
+    assert.equal(asset.atlas?.tiles.length ?? 1, frameCount);
+    assert.equal(asset.fps > 0, frameCount > 1);
     assert.ok(asset.aspect > 0);
     for (const path of asset.frames) {
       const bytes = readFileSync(new URL(path, new URL("../js/peopleIllustrations.js", import.meta.url)));
-      assert.equal(bytes.toString("ascii", 1, 4), "PNG");
-      assert.ok(bytes.readUInt32BE(16) > 0 && bytes.readUInt32BE(20) > 0);
-      files += 1;
+      assert.equal(bytes.toString("ascii", 0, 4), "RIFF");
+      assert.equal(bytes.toString("ascii", 8, 16), "WEBPVP8X");
+      assert.ok(bytes[20] & 0x10, "Transparent poses must retain their alpha channel");
+      totalBytes += bytes.length;
     }
+    if (frameCount !== 8) continue;
+    assert.deepEqual(asset.atlas.tiles, [[0, 1], [1, 1], [2, 1], [3, 1], [0, 0], [1, 0], [2, 0], [3, 0]]);
+    assert.equal(asset.atlas.mirrored, true);
   }
-  assert.equal(files, 28);
+  assert.ok(totalBytes < 1_500_000, `Total WebP size: ${totalBytes} bytes`);
 });
 
 test("seated school groups require matching age, gender, group and bench", () => {

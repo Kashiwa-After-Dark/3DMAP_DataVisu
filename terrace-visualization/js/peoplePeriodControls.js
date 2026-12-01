@@ -2,67 +2,92 @@
  * ファイル概要: 10月23日の観察記録を3時間帯に分け、人型デモの表示と再生を操作する。
  */
 import { createIcons, Play, Pause } from "https://cdn.jsdelivr.net/npm/lucide@0.468.0/+esm";
-import { loadTerraceObservations } from "./observationData.js?v=20261123-sankey1";
 import { filterTerraceObservations } from "./observationModel.js?v=20261123-ring-categories1";
-import { buildPlaceCatalog } from "./placeSummaryModel.js";
 import { advancePeriodPlayback, PERIOD_DURATION_MS } from "./periodPlayback.js";
+import { buildPlaceCatalog } from "./placeSummaryModel.js";
 
 const PERIODS = ["18–20", "20–22", "22–24"];
 
-export function bindPeoplePeriodControls({ people, impressionCloud, activityMesh, sankey, inspection, onError = () => {} }) {
+export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead, sankey, records, catalog, surveyRecords,
+  onDetailsProgress = () => {}, onManualChange = () => {} }) {
   const dial = document.querySelector(".people-period-control");
   const buttons = [...dial.querySelectorAll("[data-people-period]")];
   const arcs = buttons.map((button) => button.querySelector(".period-arc-progress"));
   const current = dial.querySelector("#selected-people-period");
   const pause = dial.querySelector("#people-demo-pause");
-  let records = [];
-  let catalog = [];
+  const allTimeButton = document.querySelector("#sankey-all-time");
+  const allDataButton = document.querySelector("#sankey-all-data");
   let selectedPeriod = 0;
   let elapsed = 0;
   let lastFrame = null;
   let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let chartPaused = true;
+  let allTime = false;
+  let allData = false;
+  let surveyCatalog;
   let mode = "3d";
   let peoplePeriod = null;
   let meshPeriod = null;
   let chartPeriod = null;
-  let loaded = false;
-  const isPaused = () => mode === "sankey" ? chartPaused : paused;
+  let chartReady;
+  let guided = false;
+  const isPaused = () => mode === "sankey" ? chartPaused || allTime : paused;
 
-  function renderMode() {
-    const overhead = mode === "2d";
-    activityMesh.setVisible(overhead);
-    if (!loaded) return;
+  function renderMode(initial = false) {
+    const overhead = getOverhead();
+    overhead?.mesh.setVisible(mode === "2d");
     const selected = filterTerraceObservations(records, String(selectedPeriod));
-    inspection.setContext({ mode, period: PERIODS[selectedPeriod], records: selected, catalog });
+    overhead?.inspection.setContext({ mode, period: PERIODS[selectedPeriod], records: selected, catalog });
     if (mode === "sankey") {
-      if (chartPeriod !== selectedPeriod) {
-        sankey.update(selected, catalog);
-        chartPeriod = selectedPeriod;
+      const period = `${allData}:${allTime ? "all" : selectedPeriod}`;
+      if (chartPeriod !== period) {
+        const scopeRecords = allData ? surveyRecords : records;
+        const chartRecords = allTime ? scopeRecords : allData
+          ? filterTerraceObservations(scopeRecords, String(selectedPeriod)) : selected;
+        const chartCatalog = allData ? (surveyCatalog ??= buildPlaceCatalog(surveyRecords)) : catalog;
+        chartReady = sankey.update(chartRecords, chartCatalog, { includeAllPlaces: allData });
+        chartPeriod = period;
       }
-    } else if (overhead) {
-      if (meshPeriod !== selectedPeriod) {
-        activityMesh.update(selected);
+      return chartReady;
+    } else if (mode === "2d") {
+      if (overhead && meshPeriod !== selectedPeriod) {
+        overhead.mesh.update(selected);
         meshPeriod = selectedPeriod;
       }
     } else if (peoplePeriod !== selectedPeriod) {
       people.update(selected, catalog);
-      impressionCloud.update(selected);
       peoplePeriod = selectedPeriod;
+      const textReady = impressionCloud.update(selected);
+      if (!initial) return textReady;
+      let images = 0, fonts = 0, imageStatus = "";
+      const report = () => onDetailsProgress(0.2 + images * 0.5 + fonts * 0.2,
+        [imageStatus, fonts ? "文字の準備完了" : "文字を準備中"].filter(Boolean).join("・"));
+      report();
+      return Promise.all([
+        textReady.then(() => { fonts = 1; report(); }),
+        people.waitForTextures((done, total) => {
+          images = total ? done / total : 1;
+          imageStatus = total ? `人物イラスト ${done}/${total}` : "";
+          report();
+        }),
+      ]);
     }
   }
 
   function renderProgress() {
-    const fill = elapsed / PERIOD_DURATION_MS * 100;
+    const fill = allTime ? 0 : elapsed / PERIOD_DURATION_MS * 100;
     arcs[selectedPeriod].setAttribute("stroke-dasharray", `${fill.toFixed(2)} 100`);
     arcs[selectedPeriod].setAttribute("opacity", fill > 0 ? "1" : "0");
   }
 
-  function renderPeriod() {
-    current.textContent = PERIODS[selectedPeriod];
-    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(index === selectedPeriod)));
+  function renderPeriod(render = true, initial = false) {
+    current.textContent = allTime ? "18–24" : PERIODS[selectedPeriod];
+    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(!allTime && index === selectedPeriod)));
+    allTimeButton.setAttribute("aria-pressed", String(allTime));
+    allDataButton.setAttribute("aria-pressed", String(allData));
+    pause.disabled = allTime;
     renderProgress();
-    renderMode();
+    if (render) return renderMode(initial);
   }
 
   function renderPause() {
@@ -73,13 +98,35 @@ export function bindPeoplePeriodControls({ people, impressionCloud, activityMesh
     createIcons({ icons: { Play, Pause }, nameAttr: "data-period-icon", attrs: { "stroke-width": 1.7 } });
   }
 
-  buttons.forEach((button, index) => button.addEventListener("click", () => {
+  function setPeriod(index, render = true) {
+    arcs[selectedPeriod].setAttribute("opacity", "0");
+    const wasAllTime = allTime;
+    allTime = false;
     selectedPeriod = index;
     elapsed = 0;
     lastFrame = null;
-    renderPeriod();
+    if (wasAllTime) renderPause();
+    return renderPeriod(render);
+  }
+  buttons.forEach((button, index) => button.addEventListener("click", () => {
+    onManualChange();
+    setPeriod(index);
   }));
+  allTimeButton.addEventListener("click", () => {
+    onManualChange();
+    allTime = !allTime;
+    elapsed = 0;
+    lastFrame = null;
+    renderPause();
+    renderPeriod();
+  });
+  allDataButton.addEventListener("click", () => {
+    onManualChange();
+    allData = !allData;
+    renderPeriod();
+  });
   pause.addEventListener("click", () => {
+    onManualChange();
     if (mode === "sankey") chartPaused = !chartPaused;
     else paused = !paused;
     lastFrame = null;
@@ -88,21 +135,11 @@ export function bindPeoplePeriodControls({ people, impressionCloud, activityMesh
   renderPause();
   dial.hidden = false;
   document.addEventListener("visibilitychange", () => { lastFrame = null; });
-  const ready = loadTerraceObservations().then((data) => {
-    records = data.records;
-    catalog = buildPlaceCatalog(records);
-    activityMesh.setRecords(records);
-    loaded = true;
-    pause.disabled = false;
-    renderPeriod();
-  }).catch((error) => {
-    sankey.unavailable();
-    onError(error);
-  });
+  pause.disabled = false;
 
   return {
     animate(now) {
-      if (!loaded || isPaused() || inspection.isPinned() || document.hidden) {
+      if (guided || isPaused() || getOverhead()?.inspection.isPinned() || (mode === "sankey" && sankey.hasSelection()) || document.hidden) {
         lastFrame = null;
         return false;
       }
@@ -115,16 +152,25 @@ export function bindPeoplePeriodControls({ people, impressionCloud, activityMesh
       } else renderProgress();
       return false;
     },
-    setMode(next) {
+    setMode(next, initial = false) {
       mode = next;
+      if (mode !== "sankey") allTime = allData = false;
       lastFrame = null;
       sankey.show(mode === "sankey");
       renderPause();
       people.setVisible(mode === "3d");
       impressionCloud.setVisible(mode === "3d");
-      renderMode();
+      return renderPeriod(true, initial);
     },
-    getSelectedPeriod() { return PERIODS[selectedPeriod]; },
-    ready,
+    setPeriod,
+    setGuided(value) {
+      guided = value;
+      lastFrame = null;
+      if (value && allData) {
+        allData = false;
+        renderPeriod(false);
+      }
+    },
+    getSelectedPeriod() { return allTime ? "全時間" : PERIODS[selectedPeriod]; },
   };
 }

@@ -6,13 +6,13 @@ import { createIcons, Play, Pause } from "https://cdn.jsdelivr.net/npm/lucide@0.
 import { benchRepresentatives, representativePeople } from "./peopleDemoModel.js?v=20261123-bench-display1";
 import { findBenchSeats } from "./coupleBenchSeats.js?v=20261123-bench-left1";
 import { readPeopleAreas, createPeoplePath } from "./peopleRegionGeometry.js";
-import { createFigureFactory } from "./peopleFigure.js?v=20261123-crossfade1";
+import { createFigureFactory } from "./peopleFigure.js?v=20261129-prewarm1";
 import { roadRepresentatives } from "./roadPeopleModel.js?v=20261113-art1";
 import { PEOPLE_ILLUSTRATIONS } from "./peopleIllustrations.js?v=20261118-tagged-protest1";
-import { createRoadPeoplePaths } from "./roadPeopleGeometry.js?v=20261123-stop-motion1";
+import { createRoadPeoplePaths } from "./roadPeopleGeometry.js?v=20261129-prewarm1";
 import { protestDisplayPaths } from "./protestDisplayPositions.js";
 
-export function createPeopleDemo({ view, model }) {
+export function createPeopleDemo({ view, model, factory = createFigureFactory(() => view.invalidate()) }) {
   const areas = readPeopleAreas(model.regionSources);
   const lampObstacles = [];
   const seatObstacles = [];
@@ -35,8 +35,10 @@ export function createPeopleDemo({ view, model }) {
   const benchSeats = findBenchSeats(view.scene, seatObstacles, model.focusMeshes, seatDisplayObstacles);
   const protestPaths = protestDisplayPaths(model.focusMeshes);
   let roadPaths;
+  function getRoadPaths() {
+    return roadPaths ??= createRoadPeoplePaths(areas.get("TR-02") ?? [], model.focusMeshes, lampObstacles, benchObstacles, model.peopleHeight * 0.31);
+  }
   const walkerPaths = new Map();
-  const factory = createFigureFactory(() => view.invalidate());
   const layer = new THREE.Group();
   layer.name = "terrace-representative-people";
   view.scene.add(layer);
@@ -132,6 +134,7 @@ export function createPeopleDemo({ view, model }) {
     return true;
   });
   return {
+    waitForTextures: factory.waitForTextures,
     getRoutes() { return (roadPaths ?? []).map(({ getArrowPaths }) => getArrowPaths()).filter(({ to_station }) => to_station.length > 1); },
     setVisible(next) {
       visible = Boolean(next);
@@ -168,8 +171,7 @@ export function createPeopleDemo({ view, model }) {
         if (seated.length && item.code === "TR-05" && item.illustration.startsWith("bench-")) continue;
         if (item.motion === "walk") {
           // The centered walk PNGs have transparent margins; their visible half-width is below 30% of the sprite.
-          roadPaths ??= createRoadPeoplePaths(areas.get("TR-02"), model.focusMeshes, lampObstacles, benchObstacles, model.peopleHeight * 0.31);
-          for (const [routeIndex, { pathFor, length, slots }] of roadPaths.entries()) {
+          for (const [routeIndex, { pathFor, length, slots }] of getRoadPaths().entries()) {
             for (let slot = 0; slot < slots; slot++) {
               const seed = 1 + routeIndex * 32 + item.index * 8 + slot;
               if (!walkerPaths.has(seed)) walkerPaths.set(seed, pathFor(seed));

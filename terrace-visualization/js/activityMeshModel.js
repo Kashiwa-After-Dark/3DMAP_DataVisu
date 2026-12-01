@@ -22,18 +22,36 @@ export function createMeshGrid(bounds, areas, step = MESH_STEP) {
   const minX = Math.floor(bounds.min.x / step), minZ = Math.floor(bounds.min.z / step);
   const width = Math.ceil(bounds.max.x / step) - minX;
   const height = Math.ceil(bounds.max.z / step) - minZ;
-  const cellsByCode = new Map();
+  const cellsByCode = new Map(), depths = new Map();
   for (const [code, triangles] of areas) {
     if (code === "TR-00" || !triangles.length) continue;
-    const cells = [];
+    const cells = [], distances = [];
     for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
       const x = (minX + i + 0.5) * step, z = (minZ + j + 0.5) * step;
-      if (triangles.some((triangle) => distanceToTriangle(x, z, triangle) <= step * 0.35)) cells.push(j * width + i);
+      let distance = Infinity;
+      for (const triangle of triangles) {
+        distance = Math.min(distance, distanceToTriangle(x, z, triangle));
+        if (distance === 0) break;
+      }
+      if (distance <= step * 0.35) { cells.push(j * width + i); distances.push(distance); }
     }
-    if (cells.length) cellsByCode.set(code, cells);
+    if (cells.length) { cellsByCode.set(code, cells); depths.set(code, distances); }
+  }
+  // Prefer a containing region, then the more specific region when two authored areas overlap.
+  const owners = new Map();
+  for (const [code, cells] of cellsByCode) {
+    cells.forEach((index, position) => {
+      const distance = depths.get(code)[position];
+      const current = owners.get(index);
+      if (!current || distance < current.distance ||
+          (distance === current.distance && (cells.length < current.size ||
+            (cells.length === current.size && code < current.code)))) {
+        owners.set(index, { code, distance, size: cells.length });
+      }
+    });
   }
   return {
-    width, height, step, cellsByCode, origin: { x: minX * step, z: minZ * step },
+    width, height, step, cellsByCode, owners, origin: { x: minX * step, z: minZ * step },
     cellAt(x, z) {
       const i = Math.floor(x / step) - minX, j = Math.floor(z / step) - minZ;
       return i >= 0 && j >= 0 && i < width && j < height ? j * width + i : null;
@@ -51,19 +69,23 @@ export function aggregateMesh(records, grid, areas, floorAt, project = null, cat
     const codes = [...new Set(record.placeCodes)].filter((code) => grid.cellsByCode.has(code));
     const point = project && record.hasLocation ? project(record) : null;
     const cell = point && Number.isFinite(point.x) && Number.isFinite(point.z) ? grid.cellAt(point.x, point.z) : null;
-    if (cell !== null && Number.isFinite(floorAt(point.x, point.z)) &&
-        (!codes.length || codes.some((code) => areas.get(code)
-          .some((triangle) => distanceToTriangle(point.x, point.z, triangle) <= grid.step)))) {
+    const owner = grid.owners.get(cell)?.code;
+    const acceptsCoordinate = cell !== null && (!codes.length || ((!owner || codes.includes(owner)) &&
+      codes.some((code) => areas.get(code).some((triangle) => distanceToTriangle(point.x, point.z, triangle) <= grid.step))));
+    if (acceptsCoordinate && Number.isFinite(floorAt(point.x, point.z))) {
       addTags(exact, cell, tags);
       addRecord(exactRecords, cell, record);
       counts.coordinate++;
     } else if (codes.length) {
       const cells = new Set(codes.flatMap((code) => grid.cellsByCode.get(code)));
+      let placed = false;
       for (const index of cells) {
+        if (!codes.includes(grid.owners.get(index)?.code)) continue;
         addTags(approximate, index, tags);
         addRecord(approximateRecords, index, record);
+        placed = true;
       }
-      counts.code++;
+      counts[placed ? "code" : "unplaced"]++;
     } else {
       counts.unplaced++;
     }
@@ -105,7 +127,7 @@ export function createActivityMosaic(grid, exact, approximate, inArea = isTerrac
     return [index, JSON.stringify([precise, ids, summary])];
   }));
   const mosaic = new Map();
-  // Lay each local mix out in bands, then extend the nearest band into reference cells.
+  // Lay each local mix out in bands using only cells that have supporting records.
   for (const start of sources) {
     if (mosaic.has(start)) continue;
     const key = keys.get(start);
@@ -120,15 +142,6 @@ export function createActivityMosaic(grid, exact, approximate, inArea = isTerrac
     }
     const choices = [...(exact.get(start) ?? approximate.get(start)).values()]
       .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
-    // Tiny groups borrow adjacent reference cells only as needed to show all tags.
-    for (let i = 0; group.length < choices.length && i < group.length; i++) {
-      for (const next of neighbors(group[i])) {
-        if (!eligible(next) || keys.has(next) || mosaic.has(next) || visited.has(next)) continue;
-        visited.add(next);
-        group.push(next);
-        if (group.length === choices.length) break;
-      }
-    }
     const xs = group.map((cell) => cell % width), zs = group.map((cell) => Math.floor(cell / width));
     const alongX = Math.max(...xs) - Math.min(...xs) >= Math.max(...zs) - Math.min(...zs);
     group.sort((a, b) => alongX ? a % width - b % width || a - b : a - b);
@@ -141,22 +154,11 @@ export function createActivityMosaic(grid, exact, approximate, inArea = isTerrac
         Math.max(first + 1, Math.round(cumulative / total * group.length)));
       for (let i = first; i < end; i++) {
         const index = group[i];
-        const source = exact.has(index) ? "coordinate" : approximate.has(index) ? "code" : "estimated";
-        mosaic.set(index, { tag, source, sourceCell: source === "estimated" ? start : index });
+        const source = exact.has(index) ? "coordinate" : "code";
+        mosaic.set(index, { tag, source, sourceCell: index });
       }
       first = end;
     }
-  }
-  const placed = [...mosaic.entries()];
-  for (let i = 0; i < width * height; i++) {
-    if (!eligible(i) || mosaic.has(i)) continue;
-    const x = i % width, z = Math.floor(i / width);
-    let distance = Infinity, nearest;
-    for (const [index, entry] of placed) {
-      const d = (index % width - x) ** 2 + (Math.floor(index / width) - z) ** 2;
-      if (d < distance) { distance = d; nearest = entry; }
-    }
-    if (nearest) mosaic.set(i, { ...nearest, source: "estimated" });
   }
   return mosaic;
 }

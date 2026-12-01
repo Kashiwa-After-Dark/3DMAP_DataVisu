@@ -12,6 +12,8 @@ export const STATION_MONITOR_NAME = "big_moniter";
 
 export function appearanceRole(names, materialName = "") {
   if (names.some((name) => placeRegionCode(name) || /^place-region-overlay-TR-\d{2}$/u.test(name))) return "region";
+  if (names.some((name) => /^Tactile_Paving(?:[._]\d+)?$/i.test(name))
+    || /点字ブロック|tactile paving/iu.test(materialName)) return "tactile-paving";
   if (names.includes("Construction_Area")) return "construction";
   if (names.includes(STATION_MONITOR_NAME)) return "station-monitor";
   if (names.some((name) => ["駅", "プラザ", "Kashiwa_Station", "Sky_Plaza"].includes(name))) return "context";

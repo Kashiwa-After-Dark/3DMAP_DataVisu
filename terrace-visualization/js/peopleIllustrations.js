@@ -3,19 +3,25 @@
  */
 import { isTerraceProtest } from "./protestObservation.js";
 
-const sequence = (folder) => Object.freeze(Array.from({ length: 8 }, (_, i) => `../assets/people/${folder}/frame-${String(i + 1).padStart(2, "0")}.png`));
-const still = (folder) => Object.freeze([`../assets/people/${folder}/illustration-v1.png`]);
+const still = (folder) => Object.freeze([`../assets/people/${folder}/illustration-v1.webp`]);
+const sequenceLayout = Object.freeze({
+  columns: 4, rows: 2, gutter: 8 / 256, mirrored: true,
+  tiles: Object.freeze(Array.from({ length: 8 }, (_, i) => [i % 4, 1 - Math.floor(i / 4)])),
+});
+const sequence = (folder, label, fps) => Object.freeze({
+  label, fps, aspect: 1, frames: Object.freeze([`../assets/people/${folder}/sequence.webp`]), atlas: sequenceLayout,
+});
 
 export const PEOPLE_ILLUSTRATIONS = Object.freeze({
   protest: Object.freeze({
     label: "抗議活動（代表イラスト）",
-    frames: Object.freeze(["../assets/people/protest/v4-sprite-sheet.png"]),
-    tiles: Object.freeze([[0, 1], [1, 1], [0, 0], [1, 1]]),
+    frames: Object.freeze(["../assets/people/protest/v4-sprite-sheet.webp"]),
+    atlas: Object.freeze({ columns: 2, rows: 2, tiles: Object.freeze([[0, 1], [1, 1], [0, 0], [1, 1]]) }),
     fps: 2.5, aspect: 1.5,
   }),
-  skate: Object.freeze({ label: "スケボー", frames: sequence("skate"), fps: 6, aspect: 1 }),
-  walk: Object.freeze({ label: "歩行（代表イラスト）", frames: sequence("walk"), fps: 8, aspect: 1 }),
-  "jk-dance": Object.freeze({ label: "女子高校生・撮影／ダンス", frames: sequence("jk-dance"), fps: 5, aspect: 1 }),
+  skate: sequence("skate", "スケボー", 6),
+  walk: sequence("walk", "歩行（代表イラスト）", 8),
+  "jk-dance": sequence("jk-dance", "女子高校生・撮影／ダンス", 5),
   "bench-jk": Object.freeze({ label: "女子高校生グループ・着座", frames: still("bench-jk"), fps: 0, aspect: 1410 / 1116 }),
   "bench-couple": Object.freeze({ label: "カップル・着座（代表イラスト）", frames: still("bench-couple"), fps: 0, aspect: 1312 / 1199 }),
   "bench-dk": Object.freeze({ label: "男子高校生グループ・着座", frames: still("bench-dk"), fps: 0, aspect: 1536 / 1024 }),

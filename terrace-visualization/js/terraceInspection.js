@@ -5,7 +5,6 @@ import { selectRingObservations } from "./ringInspectionModel.js";
 const SOURCE_LABELS = {
   coordinate: "座標で配置した記録",
   code: "場所コードの範囲にある記録",
-  estimated: "周辺の参考記録・このマスの実測ではありません",
 };
 const observationTime = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 

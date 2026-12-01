@@ -33,6 +33,7 @@ export async function loadRouteDataset(sources) {
         subject: record.subject || '', place: record.place || '',
         activity: record.activity || '', impression: record.impression || '',
         emotionAnalysis: record.emotionAnalysis || null,
+        observedEmotionAnalysis: record.observedEmotionAnalysis || null,
         translations: record.translations || {}, translationStatus: record.translationStatus || 'missing',
         original: record.original || null,
         other: record.other || '', recordMemo: record.memo || '',
