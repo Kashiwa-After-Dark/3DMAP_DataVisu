@@ -39,7 +39,7 @@ import { createStationFlowView } from "../movement-visualization/station-flow-vi
 import { createViewToggle } from "./view-mode.js";
 import { formatTime } from "../shared/formatters.js";
 import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
-import { createLapObservationLayer } from "../lap-observation-layer.js?v=pulse1";
+import { createLapObservationLayer } from "../lap-observation-layer.js?v=selection2";
 import { createLapRouteTrail } from "../lap-route-trail.js?v=2";
 import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
@@ -156,7 +156,6 @@ let timeAxisLevels = [];
 let timeAxisObjects = [];
 let viewBeforeActivity = "3d";
 const stationFlowView = createStationFlowView({ camera: perspectiveCamera, controls, groundGrid, mapGroup, scene, getAxes: () => timeAxisObjects });
-let lastMarkerMode = null;
 const memoFilterCache = createMemoFilterCache(() => memoPoints, memoMatchesFilters);
 const playbackCadence = createPlaybackCadence();
 const followTarget = new THREE.Vector3();
@@ -515,7 +514,6 @@ async function loadGpx() {
       }
       markerVisualMode = mode;
       resize();
-      if (mode !== "attribute" && activeMemo) deselectMemo(activeMemo);
       refreshObservationVisuals();
     },
     onPerspectiveChange: (perspective) => impressionVolume.setPerspective(perspective),
@@ -1158,22 +1156,32 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
   }
 
   const filteredMemos = memoFilterCache.get();
+  if (activeMemo && !filteredMemos.includes(activeMemo)) {
+    activeMemo = null;
+    coordinateConnector.hide();
+  }
   const visibleMemos = filteredMemos.filter(
     (memo) => (
       memo.time >= rangeStartTime
       && memo.time <= currentTime
     ),
   );
-  if (lapMode) lapLayer?.update(visibleMemos, getCurrentObservationVisual, playback ? performance.now() : null);
+  if (lapMode) lapLayer?.update(visibleMemos, getCurrentObservationVisual, playback ? performance.now() : null, refreshOnly);
+  lapLayer?.setSelected(activeMemo);
   const visibleMemoSet = new Set(visibleMemos);
   const recentMemos = new Set(
     visibleMemos.slice(-10),
   );
-  if (markerVisualMode === "attribute" || lastMarkerMode !== markerVisualMode) {
+  {
     for (const memo of memoPoints) {
       if (!memo.marker) continue;
       if (markerVisualMode !== "attribute") {
-        memo.marker.visible = false;
+        const selected = memo === activeMemo && visibleMemoSet.has(memo);
+        memo.marker.visible = selected;
+        memo.marker.userData.stamp.visible = selected;
+        memo.marker.userData.selectionHalo.visible = selected;
+        memo.marker.userData.leader.visible = false;
+        if (selected) syncMemoMarkerOpacity(memo, false);
         continue;
       }
       const matches = visibleMemoSet.has(memo);
@@ -1189,7 +1197,6 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
       syncMemoMarkerOpacity(memo, isRecent);
     }
   }
-  lastMarkerMode = markerVisualMode;
 
   renderMemoPanel({
     list: memoList,
@@ -1258,7 +1265,7 @@ function syncMemoMarkerOpacity(memo, isRecent) {
     head.renderOrder = renderOrder;
   }
   if (halo?.material) {
-    halo.material.color.set(memo === activeMemo ? 0xd8f7ff : memo.marker.userData.visual.color);
+    halo.material.color.set(memo.marker.userData.visual.color);
   }
 }
 

@@ -9,6 +9,12 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
   const group = new THREE.Group();
   group.visible = false;
   parent.add(group);
+  const selection = new THREE.Group();
+  parent.add(selection);
+  let selectedMemo = null;
+  const selectionMaterial = new THREE.MeshBasicMaterial({
+    transparent: true, opacity: .72, depthWrite: false, side: THREE.DoubleSide,
+  });
   const route = routeSegments(routeFootprint(tracks, project, start), SEGMENT_LENGTH);
   const placements = new Map();
   for (const memo of memos) {
@@ -35,7 +41,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     return materials.get(color);
   }
 
-  function update(selected, getVisual, playbackFrame = null) {
+  function update(selected, getVisual, playbackFrame, preserveArrivals = false) {
     if (!group.visible) return;
     const records = selected.flatMap((memo) => {
       const placement = placements.get(memo);
@@ -43,8 +49,8 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       const { id, color } = getVisual(memo);
       return [{ ...placement, category: id, color }];
     });
-    if (playbackFrame === null) arrivals.clear();
-    else {
+    if (playbackFrame === null && !preserveArrivals) arrivals.clear();
+    if (playbackFrame !== null) {
       const seen = new Set(previous);
       for (const { memo } of records) {
         if (!seen.has(memo)) arrivals.set(memo, playbackFrame + 420);
@@ -81,6 +87,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(bandVertices(first.location.section, levels), 3));
       const mesh = new THREE.Mesh(geometry, material(first.color));
       mesh.userData.levels = run;
+      mesh.userData.profile = { section: first.location.section, levels, color: first.color };
       group.add(mesh);
     }
     for (const record of records) {
@@ -90,6 +97,47 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       dot.userData.memo = record.memo;
       group.add(dot);
     }
+    drawSelection();
+  }
+
+  function drawSelection() {
+    for (const mesh of selection.children) if (mesh.geometry !== dotGeometry) mesh.geometry.dispose();
+    selection.clear();
+    if (!group.visible || !selectedMemo) return;
+    for (const mesh of group.children) {
+      const { memo, levels, profile } = mesh.userData;
+      if (memo === selectedMemo) {
+        selectionMaterial.color.copy(mesh.material.color);
+        const overlay = new THREE.Mesh(dotGeometry, selectionMaterial);
+        overlay.position.copy(mesh.position);
+        selection.add(overlay);
+        return;
+      }
+      const level = levels?.find(({ records }) => records.some((record) => record.memo === selectedMemo));
+      if (!level) continue;
+      const center = lapHeight(level.lap);
+      const profileLevels = profile.levels;
+      const bottom = Math.max(profileLevels[0].y, center - margin / .15 / 2);
+      const top = Math.min(profileLevels.at(-1).y, center + margin / .15 / 2);
+      const at = (y) => {
+        const i = profileLevels.findIndex((point) => point.y >= y);
+        const b = profileLevels[i];
+        const a = i > 0 ? profileLevels[i - 1] : b;
+        return { y, width: a === b ? b.width : THREE.MathUtils.lerp(a.width, b.width, (y - a.y) / (b.y - a.y)) };
+      };
+      const slice = [at(bottom), ...profileLevels.filter(({ y }) => y > bottom && y < top), at(top)];
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(bandVertices(profile.section, slice), 3));
+      selectionMaterial.color.set(profile.color);
+      selection.add(new THREE.Mesh(geometry, selectionMaterial));
+      return;
+    }
+  }
+
+  function setSelected(memo) {
+    if (selectedMemo === memo) return;
+    selectedMemo = memo;
+    drawSelection();
   }
 
   function animate(now) {
@@ -130,8 +178,8 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     if (hit.object.userData.memo) return hit.object.userData.memo;
     const nearest = hit.object.userData.levels.reduce((best, level) =>
       Math.abs(lapHeight(level.lap) - hit.point.y) < Math.abs(lapHeight(best.lap) - hit.point.y) ? level : best);
-    return nearest.records[0].memo;
+    return nearest.records.find(({ memo }) => memo === selectedMemo)?.memo ?? nearest.records[0].memo;
   }
 
-  return { setVisible(visible) { group.visible = visible; arrivals.clear(); }, update, animate, pick };
+  return { setVisible(visible) { group.visible = visible; arrivals.clear(); drawSelection(); }, setSelected, update, animate, pick };
 }
