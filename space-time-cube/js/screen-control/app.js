@@ -16,10 +16,7 @@ import {
   TIME_END_HOUR,
   TIME_START_HOUR,
 } from "./settings.js?v=20261028-02";
-import {
-  PUBLIC_SURVEY_DATE,
-  ROUTE_SOURCES as CONFIGURED_SOURCES,
-} from "../../../backend/surveyConfig.js?v=20261025-01";
+import { PUBLIC_SURVEY_DATE, ROUTE_SOURCES } from "../../../backend/surveyConfig.js?v=20261025-01";
 import { createLegendFilter } from "../filters/filter-panel.js?v=20261124-tabs7";
 import { createTimePeriodFilter } from "../timeline/time-period-filter.js?v=20261024-01";
 import { createTimelineInstruments } from "../timeline/instruments.js?v=20261029-perf1";
@@ -27,7 +24,7 @@ import { create2DMapController } from "./map-2d.js?v=20260809-31";
 import { createMemoTopDownView } from "../data-display/memo-top-down-view.js?v=20261117-orbit2";
 import { applyPerspectiveCameraConstraints } from "./camera.js?v=20260809-02";
 import { createCoordinateConnector } from "../data-display/coordinate-connector.js?v=20260726-02";
-import { createTimelineKeyboard } from "../timeline/timeline-keyboard.js?v=20260726-01";
+import { createTimelineKeyboard } from "../timeline/timeline-keyboard.js?v=cube-mode1";
 import { createTimelineRange } from "../timeline/timeline-range.js?v=20260801-08";
 import { createRouteSelection } from "../data-display/route-selection.js?v=20260801-04";
 import { createPanelStorage } from "../header-footer/panel-storage.js?v=20261123-card-deck-reset1";
@@ -42,6 +39,7 @@ import { createStationFlowView } from "../movement-visualization/station-flow-vi
 import { createViewToggle } from "./view-mode.js";
 import { formatTime } from "../shared/formatters.js";
 import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
+import { createLapObservationLayer } from "../lap-observation-layer.js";
 import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
 import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=20261029-perf1";
@@ -51,7 +49,7 @@ import { createMemoFilterCache } from "../data-display/memo-filter-cache.js?v=20
 import { createPlaybackCadence } from "../timeline/playback-cadence.js?v=20261029-perf1";
 import { getMapPixelRatio } from "./render-quality.js?v=20261029-perf1";
 
-const initialDataset = await loadRouteDataset(CONFIGURED_SOURCES);
+const initialDataset = await loadRouteDataset(ROUTE_SOURCES);
 const GPX_FILES = initialDataset.sources;
 const canvas = document.querySelector("#scene");
 const view3dButton = document.querySelector("#view-3d");
@@ -113,6 +111,10 @@ let cameraState = null;
 let trackPoints = [];
 let routeTracks = [];
 let memoPoints = [];
+const conventionalMarkers = new THREE.Group();
+gpxGroup.add(conventionalMarkers);
+let lapLayer = null;
+let lapMode = false;
 let memosBySource = new Map();
 let activeMemo = null;
 let hoveredMemo = null;
@@ -271,6 +273,21 @@ window.addEventListener("resize", resize);
 
 resize();
 animate();
+
+for (const [id, compare] of [["cube-overview", false], ["cube-fieldwork", true]]) {
+  document.getElementById(id)?.addEventListener("click", () => {
+    if (lapMode === compare) return;
+    lapMode = compare;
+    conventionalMarkers.visible = !compare;
+    lapLayer?.setVisible(compare);
+    for (const [key, selected] of [["cube-overview", !compare], ["cube-fieldwork", compare]]) {
+      const button = document.getElementById(key);
+      button.classList.toggle("is-active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    }
+    if (lapLayer) updateTimeline(Number(timeSlider.value), { refreshOnly: true });
+  });
+}
 
 function fitCameraToModel() {
   mapGroup.updateWorldMatrix(true, true);
@@ -436,6 +453,11 @@ async function loadGpx() {
   await document.fonts?.load("700 24px Ubuntu");
 
   ({ start: timelineStart, end: timelineEnd } = getTimeRange(Date.parse(`${PUBLIC_SURVEY_DATE}T18:00:00+09:00`)));
+  lapLayer = createLapObservationLayer({
+    parent: gpxGroup, tracks: routeTracks, memos: memoPoints, project: geoToWorld,
+    start: timelineStart, end: timelineEnd, heightForTime: timeToHeight,
+  });
+  lapLayer.setVisible(lapMode);
   timeSlider.max = String(Math.round((timelineEnd - timelineStart) / 1000));
   timelineRange.setMax(Number(timeSlider.max));
   playbackScale = Number(timeSlider.max) / PLAYBACK_DURATION_SECONDS;
@@ -860,7 +882,7 @@ function addMemoPins() {
     const marker = createMemoMarker(memo, slot);
     marker.visible = false;
     memo.marker = marker;
-    gpxGroup.add(marker);
+    conventionalMarkers.add(marker);
     clusterIndex += 1;
   }
 }
@@ -1004,6 +1026,13 @@ function setHoveredRouteLine(line) {
 }
 
 function getMemoIconAtPointer(event) {
+  if (lapMode) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set((event.clientX - rect.left) / rect.width * 2 - 1,
+      1 - (event.clientY - rect.top) / rect.height * 2);
+    raycaster.setFromCamera(pointer, activeCamera);
+    return lapLayer?.pick(raycaster) ?? null;
+  }
   const clickableStamps = memoPoints
     .filter((memo) => (
       memo.marker?.visible
@@ -1057,9 +1086,11 @@ function makeSelectionHalo(color, stamp) {
   return halo;
 }
 
-function updateTimeline(seconds, { playback = false } = {}) {
-  if (playback) timelineRange.setPlaybackPosition(seconds);
-  else timelineRange.setEnd(seconds);
+function updateTimeline(seconds, { playback = false, refreshOnly = false } = {}) {
+  if (!refreshOnly) {
+    if (playback) timelineRange.setPlaybackPosition(seconds);
+    else timelineRange.setEnd(seconds);
+  }
   const endSeconds = timelineRange.getEndSeconds();
   const currentTime = timelineStart + endSeconds * 1000;
   const rangeStartTime = timelineStart + timelineRange.getStartSeconds() * 1000;
@@ -1123,6 +1154,7 @@ function updateTimeline(seconds, { playback = false } = {}) {
       && memo.time <= currentTime
     ),
   );
+  if (lapMode) lapLayer?.update(filteredMemos, getCurrentObservationVisual);
   const visibleMemoSet = new Set(visibleMemos);
   const recentMemos = new Set(
     visibleMemos.slice(-10),
@@ -1166,13 +1198,13 @@ function updateTimeline(seconds, { playback = false } = {}) {
     translateText: translateDataText,
   });
   activityFlow?.update({
-    mode: markerVisualMode,
+    mode: lapMode ? null : markerVisualMode,
     currentTime,
     rangeStart: rangeStartTime,
     matches: memoFilterCache.has,
     isTrackVisible: (track) => sourceIsVisible(track.sourceId) && (timePeriodFilter?.matches({ time: currentTime }) ?? true),
   });
-  impressionVolume?.update({ mode: markerVisualMode, currentTime, rangeStart: rangeStartTime, matches: memoFilterCache.has });
+  impressionVolume?.update({ mode: lapMode ? null : markerVisualMode, currentTime, rangeStart: rangeStartTime, matches: memoFilterCache.has });
 }
 
 function syncActiveTimeSpacePeriod(seconds) {
@@ -1845,7 +1877,7 @@ function animate() {
       : 0.58 + pulseWave * 0.12;
   }
   timelineInstruments.updateCompass(activeCamera);
-  if (activeMemo) {
+  if (activeMemo && !lapMode) {
     coordinateConnector.update(activeMemo, activeCamera);
   } else {
     coordinateConnector.hide();
