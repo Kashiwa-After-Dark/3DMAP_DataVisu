@@ -1,14 +1,15 @@
 /** Connects observation details to 3D rings and 2D deck cells. */
+import { Vector3 } from "three";
 import { createIcons, X } from "https://cdn.jsdelivr.net/npm/lucide@0.468.0/+esm";
 import { selectRingObservations } from "./ringInspectionModel.js";
+import { activityText, isEnglish, placeText, recordText, ui } from "./terraceLanguage.js?v=20261202-language1";
+import { COMPARISON_PERIODS } from "./terraceComparisonModel.js?v=20261202-compare1";
+import { compactPersonLabel, placeCodeForHit, splitPlaceRecords } from "./placeInsightModel.js?v=20261203-place-dots14";
+import { createPlaceInsights } from "./placeInsights.js?v=20261204-slide1";
 
-const SOURCE_LABELS = {
-  coordinate: "座標で配置した記録",
-  code: "場所コードの範囲にある記録",
-};
 const observationTime = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-function renderObservationCard(record) {
+function renderObservationCard(record, showPlace) {
   const item = document.createElement("li");
   item.className = "inspection-record-card";
   if (Number.isFinite(record.time)) {
@@ -18,13 +19,19 @@ function renderObservationCard(record) {
     item.append(time);
   }
   const fields = document.createElement("dl");
-  for (const [label, value] of [["人", record.subject], ["場所", record.place],
-    ["行動", record.activity], ["感情", record.impression]]) {
+  const columns = [["人", "Who", 0, record.subject], ["行動", "Action", 1, record.activity], ["印象", "Impression", 3, record.impression]];
+  if (showPlace) columns.unshift(["場所", "Where", 2, record.place]);
+  for (const [label, en, stage, original] of columns) {
+    const value = recordText(record, stage, original);
     const field = document.createElement("div");
     const term = document.createElement("dt");
-    term.textContent = label;
+    term.textContent = ui(label, en);
     const content = document.createElement("dd");
     content.textContent = (typeof value === "string" && value.trim()) || "—";
+    content.title = content.textContent;
+    if (!showPlace && stage === 0 && !record.isObject && !isEnglish()) {
+      content.textContent = compactPersonLabel(content.textContent);
+    }
     field.append(term, content);
     fields.append(field);
   }
@@ -32,57 +39,126 @@ function renderObservationCard(record) {
   return item;
 }
 
-export function bindTerraceInspection({ canvas, rings, activityMesh, view }) {
+export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRecords = [] }) {
   const panel = document.querySelector("#terrace-inspection");
   const title = panel.querySelector("h2");
   const caption = panel.querySelector(".inspection-caption");
   const tagList = panel.querySelector(".inspection-tag-list");
   const list = panel.querySelector("ul");
   const close = panel.querySelector("button");
+  const connector = document.querySelector("#terrace-inspection-link");
+  const lines = [...connector.querySelectorAll("line")], origin = connector.querySelector("circle");
+  const projected = new Vector3();
   createIcons({ icons: { X }, nameAttr: "data-inspection-icon" });
   let context = null;
   let pinned = null;
   let press = null;
+  const insightsRoot = document.querySelector("#terrace-place-insights");
+  const comparisonPanel = document.querySelector("#terrace-compare");
+  const insights = createPlaceInsights(insightsRoot, (id) => activityMesh.tagEntry(id)?.color);
+  let linkedPanels = [];
+
+  function updateConnector() {
+    if (context?.mode !== "2d" || !pinned?.point || panel.hidden) return;
+    const canvasRect = canvas.getBoundingClientRect();
+    const overlay = connector.getBoundingClientRect();
+    projected.copy(pinned.point).project(view.getCamera());
+    const x = canvasRect.left + (projected.x + 1) * canvasRect.width / 2;
+    const y = canvasRect.top + (1 - projected.y) * canvasRect.height / 2;
+    const onScreen = Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1 && Math.abs(projected.z) <= 1;
+    let hasLink = false;
+    lines.forEach((line, index) => {
+      const box = linkedPanels[index]?.getBoundingClientRect();
+      const cx = box ? box.left + box.width / 2 : x, cy = box ? box.top + box.height / 2 : y;
+      const dx = x - cx, dy = y - cy;
+      // Intersect the ray from the panel center with its border so it never crosses the text.
+      const edge = box ? Math.min(box.width / (2 * Math.abs(dx)), box.height / (2 * Math.abs(dy))) : Infinity;
+      const visible = onScreen && Boolean(box?.width && box.height) && edge < 1;
+      line.style.display = visible ? "" : "none";
+      if (!visible) return;
+      hasLink = true;
+      line.setAttribute("x1", x - overlay.left);
+      line.setAttribute("y1", y - overlay.top);
+      line.setAttribute("x2", cx + dx * edge - overlay.left);
+      line.setAttribute("y2", cy + dy * edge - overlay.top);
+    });
+    connector.classList.toggle("is-linked", hasLink);
+    origin.setAttribute("cx", x - overlay.left);
+    origin.setAttribute("cy", y - overlay.top);
+  }
+
+  view.onRender(updateConnector);
+  new ResizeObserver(updateConnector).observe(panel);
+  panel.addEventListener("animationend", updateConnector);
+
+  function renderPlaceList(rows, period) {
+    caption.textContent = ui(`${rows.length}件`, `${rows.length} records`);
+    const { current, other } = splitPlaceRecords(rows, period);
+    list.replaceChildren();
+    const section = (label) => {
+      const divider = document.createElement("li");
+      divider.className = "inspection-period-divider";
+      divider.textContent = label;
+      list.append(divider);
+    };
+    section(`${COMPARISON_PERIODS[period]} · ${ui(`${current.length}件`, `${current.length} records`)}`);
+    list.append(...current.map((record) => renderObservationCard(record, false)));
+    if (other.length) {
+      const divider = document.createElement("li");
+      divider.className = "inspection-period-divider";
+      divider.setAttribute("aria-hidden", "true");
+      list.append(divider, ...other.map((record) => renderObservationCard(record, false)));
+    }
+    list.scrollTop = 0;
+  }
 
   function show(hit, fixed = false) {
     if (!context || hit === null) { panel.hidden = true; return; }
-    const { mode, period, records, catalog } = context;
+    const { mode, records, catalog, periodIndex } = context;
     const ringView = mode === "3d";
     const detail = ringView
       ? { source: "code", records: selectRingObservations(records, hit) }
-      : activityMesh.detail(hit);
+      : hit.detail;
     panel.dataset.mode = mode;
-    const places = new Set(detail.records.map(({ place }) => typeof place === "string" ? place.trim() : "").filter(Boolean));
-    title.textContent = ringView ? (catalog.find(({ code }) => code === hit.code)?.label ?? hit.code)
-      : places.size === 1 ? places.values().next().value : "メッシュの観察記録";
+    const place = ringView ? hit.code : hit.place;
+    const placeRecords = !ringView && place ? allRecords.filter(({ placeCodes }) => placeCodes.includes(place)) : detail.records;
+    const places = new Set(detail.records.map((record) => recordText(record, 2, record.place)?.trim()).filter(Boolean));
+    title.textContent = ringView ? placeText(hit.code, catalog.find(({ code }) => code === hit.code)?.label ?? hit.code)
+      : place ? placeText(place, catalog.find(({ code }) => code === place)?.label ?? place)
+        : places.size === 1 ? places.values().next().value : ui("メッシュの観察記録", "Observations in this area");
     const tags = ringView ? [{ label: hit.label ?? "カテゴリなし", color: hit.color }]
-      : [...new Map(detail.records.flatMap(({ activityCategories = [] }) => activityCategories)
-        .map(({ id, label }) => [id, activityMesh.tagEntry(id) ?? { label }])).values()];
-    tagList.replaceChildren(...tags.map(({ label, color }) => {
+      : [...new Map(placeRecords.flatMap(({ activityCategories = [] }) => activityCategories)
+        .map(({ id, label }) => [id, { id, ...activityMesh.tagEntry(id), label }])).values()];
+    tagList.replaceChildren(...tags.map(({ id, label, color }) => {
       const chip = document.createElement("strong");
       chip.className = "inspection-tag-chip";
-      chip.textContent = label;
+      chip.textContent = activityText(id, label);
       chip.style.setProperty("--inspection-tag-color", color ?? "#c8d0d5");
       return chip;
     }));
     tagList.hidden = tags.length === 0;
     caption.hidden = ringView;
-    caption.textContent = detail.records.length
-      ? `${period} · ${detail.records.length}件 · ${SOURCE_LABELS[detail.source]}`
-      : `${period} · 表示できる観察記録なし`;
-    list.replaceChildren(...detail.records.map(renderObservationCard));
-    list.scrollTop = 0;
+    if (ringView) list.replaceChildren(...placeRecords.map((record) => renderObservationCard(record, true)));
+    else {
+      renderPlaceList(placeRecords, periodIndex);
+      insights.show({ local: placeRecords, records: allRecords, period: periodIndex, place });
+      linkedPanels = [panel, ...insightsRoot.querySelectorAll("[data-place-connector]")];
+    }
     panel.dataset.pinned = String(fixed);
-    close.hidden = !fixed;
+    close.hidden = !fixed || !ringView;
     panel.hidden = false;
+    updateConnector();
   }
 
   function clear() {
     if (pinned !== null && context?.mode === "3d") view.clearObservationFocus();
+    if (pinned !== null && context?.mode === "2d") view.clearPlaceFocus();
     pinned = null;
+    connector.classList.remove("is-linked");
     rings?.select(null);
     activityMesh.select(null);
     panel.hidden = true;
+    insights.hide();
     canvas.style.cursor = "";
   }
 
@@ -108,30 +184,47 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view }) {
     press = null;
     if (!context || (context.mode === "3d" && !rings) || !start || !event.isPrimary ||
         Math.hypot(start.x - event.clientX, start.y - event.clientY) > 5) return;
+    if (context.mode === "2d" && comparisonPanel && !comparisonPanel.hidden) return;
     const { clientX, clientY } = event;
+    const point = context.mode === "2d" ? new Vector3() : null;
     const hit = context.mode === "3d" ? rings.hitAt(clientX, clientY)
-      : activityMesh.hitAt(clientX, clientY, canvas.getBoundingClientRect());
-    const same = context.mode === "3d" ? hit?.code === pinned?.code && hit?.tag === pinned?.tag : hit === pinned;
+      : activityMesh.hitAt(clientX, clientY, canvas.getBoundingClientRect(), point);
+    const same = context.mode === "3d" ? hit?.code === pinned?.code && hit?.tag === pinned?.tag : hit === pinned?.id;
     if (hit === null || same) { clear(); return; }
-    pinned = hit;
     if (context.mode === "3d") {
+      pinned = hit;
       rings.select(hit.code);
       view.focusObservation(hit.anchor);
     }
-    else activityMesh.select(hit);
-    show(hit, true);
+    else {
+      const detail = activityMesh.detail(hit);
+      pinned = { id: hit, detail, place: placeCodeForHit(detail.records), anchor: activityMesh.anchor(hit), point };
+      activityMesh.select(hit);
+      view.focusPlace(pinned.anchor);
+    }
+    show(pinned, true);
   });
   close.addEventListener("click", clear);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !panel.hidden) clear();
   });
   return {
+    clear,
+    refreshLanguage() { if (pinned !== null) show(pinned, true); },
     setContext(next) {
-      if (!context || context.mode !== next.mode || context.period !== next.period) {
+      const periodChanged = context?.periodIndex !== next.periodIndex;
+      const modeChanged = context?.mode !== next.mode;
+      if (modeChanged || (periodChanged && next.mode !== "2d")) {
         clear();
-        activityMesh.hover(null);
       }
       context = next;
+      if (modeChanged || periodChanged) activityMesh.hover(null);
+      if (!modeChanged && periodChanged && next.mode === "2d" && pinned) {
+        const id = activityMesh.groupAt(pinned.anchor);
+        pinned.id = pinned.place && placeCodeForHit(activityMesh.detail(id).records) === pinned.place ? id : null;
+        activityMesh.select(pinned.id);
+        show(pinned, true);
+      }
     },
     isPinned: () => pinned !== null,
   };

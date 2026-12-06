@@ -2,7 +2,7 @@
 export function initial3dView(center, size, aspect) {
   const span = Math.max(1, size.x);
   const distance = span * 0.60 * Math.max(1, 1.75 / Math.max(0.1, aspect));
-  const direction = { x: 0.035, y: 0.9, z: 1 };
+  const direction = { x: 0.0199086343, y: 0.9, z: 0.9999143195 };
   const length = Math.hypot(direction.x, direction.y, direction.z);
   return {
     target: {

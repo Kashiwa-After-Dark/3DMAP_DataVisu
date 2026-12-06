@@ -38,4 +38,19 @@ test("the guide still runs when one case or one matching impression is missing",
   assert.match(filming.text, /「楽しそう」1件/);
   assert.doesNotMatch(filming.text, /邪魔/);
   assert.ok(!guide.steps.some((step) => step.focus === "TR-09"));
+  assert.deepEqual(guide.slides, []);
+});
+
+test("the short slides follow one place and period and distinguish impression perspectives", () => {
+  const skate = (id, impression, experiencer, extra = {}) => row(impression, { id, placeCodes: ["TR-09"],
+    activityCategories: [{ id: "skateboard" }], emotionAnalysis: { experiencer }, ...extra });
+  const { slides } = buildTerraceGuide([
+    skate(1, "楽しそう", "observed"), skate(2, "危ない", "observer"),
+    skate(3, "危ない", "observer", { period: 0 }), skate(4, "楽しそう", "observer", { isObject: true }),
+    row("楽しそう", { id: 5 }),
+  ], place);
+  assert.deepEqual(slides.map(({ mode, period }) => [mode, period]), [["3d", 1], ["2d", 1], ["sankey", 1]]);
+  assert.deepEqual(slides[1].comparison, { a: "TR-09", tag: "skateboard" });
+  assert.match(slides[1].text, /2件中2件、それ以外のデッキでは1件中0件/);
+  assert.match(slides[2].text, /関連する2件.*「楽しそう」が1件.*「危ない」が1件/);
 });

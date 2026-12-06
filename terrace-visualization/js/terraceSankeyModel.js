@@ -87,6 +87,29 @@ export function sankeyTrackObservations(tracks) {
     .sort((a, b) => a.time - b.time);
 }
 
+export function summarizeSankeySelection(tracks, excludedStage, includeRecord = () => true) {
+  const byRecord = new Map();
+  for (const track of tracks) for (const record of track.observations ?? [track.record]) {
+    if (!record || !includeRecord(record)) continue;
+    if (!byRecord.has(record)) byRecord.set(record, SANKEY_STAGES.map(() => new Set()));
+    const categories = byRecord.get(record);
+    track.nodes.forEach((id, stage) => categories[stage].add(id));
+  }
+  const total = byRecord.size;
+  const groups = SANKEY_STAGES.flatMap((_, stage) => {
+    if (stage === excludedStage) return [];
+    const weights = new Map();
+    for (const categories of byRecord.values()) {
+      const entries = categories[stage];
+      for (const id of entries) weights.set(id, (weights.get(id) ?? 0) + 1 / entries.size);
+    }
+    const shares = [...weights].map(([id, weight]) => ({ id, share: weight / total }))
+      .sort((a, b) => b.share - a.share);
+    return [{ stage, shares }];
+  });
+  return { total, groups };
+}
+
 export function formatSankeyPerson(text) {
   const source = typeof text === "string" ? text : "";
   const tags = source.replace(/((?:女子|男子)?(?:中学生|高校生|大学生|専門学校生))(?=(?:女子|男子)?(?:中学生|高校生|大学生|専門学校生))/gu, "$1・")
@@ -136,7 +159,106 @@ function personGroup(record) {
   return Number(record.count) > 1 ? "group" : "unknown";
 }
 
-export function buildTerraceSankey(records, catalog, { includeAllPlaces = false } = {}) {
+export function sankeyActivityLane(record, tag) {
+  if (String(record.motion ?? "").split("|").some((motion) => ["walking", "running", "cycling"].includes(motion.trim()))) return 0;
+  if (tag.id === "movement" || tag.label === "移動") return 0;
+  if (["conversation", "call", "rest_phone_wait", "food", "eating", "food_shopping", "untagged"].includes(tag.id)
+    || ["会話", "通話", "飲食", "飲食/買い物", "飲食／買い物"].includes(tag.label)) return 2;
+  return 1;
+}
+
+const FEELING_LAYOUT = ["平穏", "関心", "楽しい", "羨望", "退屈", "中立", "未記録・判定保留", "同情", "不安", "疑念", "不快"];
+const FEELING_DISPLAY_GROUP = {
+  平穏: "positive", 関心: "positive", 楽しい: "positive",
+  羨望: "ambivalent", 退屈: "ambivalent", 同情: "ambivalent",
+  不安: "negative", 疑念: "negative", 不快: "negative",
+};
+const FALLBACK_FEELING_ORDER = { positive: 2.5, ambivalent: 4.5, neutral: 5, unknown: 6, negative: 10.5 };
+
+export function sankeySavedFeelings(record) {
+  const saved = storedEmotionReview(record);
+  const confirmed = saved && !saved.needsReview && saved.outcome === "emotion";
+  const polarity = { positive: "positive", ambivalent: "ambivalent", negative: "negative", normal: "neutral",
+    neutral: "neutral" };
+  const broad = confirmed ? polarity[saved.polarity] ?? "unknown"
+    : saved && !saved.needsReview && saved.outcome === "no-emotion" ? "neutral" : "unknown";
+  const ids = Array.isArray(saved?.categoryIds) ? new Set(saved.categoryIds) : null;
+  const categories = new Map();
+  if (confirmed) for (const category of saved.categories ?? []) {
+    if (!category?.id || !category.label || (ids && !ids.has(category.id))) continue;
+    categories.set(category.id, category.label.replace(/^[\x20-\x7e]+?\s+\/\s+(?=.*[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/u, "").trim());
+  }
+  if (!categories.size) categories.set(broad, EMOTION.find(([id]) => id === broad)[1]);
+  return Array.from(categories, ([id, label]) => {
+    const displayGroup = FEELING_DISPLAY_GROUP[label] ?? broad;
+    const [, broadLabel, color] = EMOTION.find(([id]) => id === displayGroup);
+    const rank = FEELING_LAYOUT.indexOf(label);
+    const observed = saved?.experiencer === "observed";
+    return { id: JSON.stringify([observed, displayGroup, label || id]), label, broadLabel, color, observed,
+      order: rank < 0 ? FALLBACK_FEELING_ORDER[displayGroup] : rank, displayGroup };
+  });
+}
+
+const PERSON_OCCUPATIONS = [
+  "アルバイト", "ガールズバー従業員", "客引き", "接客従事者", "教育関係者", "演奏者", "警備警察関連", "配送従事者",
+];
+const PERSON_OTHER = ["不良", "住民", "家事従事者", "観光客"];
+const PERSON_AGE_ORDER = ["乳児", "幼児", "子供", "小学生", "中学生", "高校生", "学生", "大学生", "若い社会人", "社会人", "大人", "中高年", "高齢者"];
+const CHILD_AGES = new Set(["乳児", "幼児", "子供", "小学生"]);
+const SCHOOL_AGES = new Set(["小学生", "中学生", "高校生", "大学生"]);
+
+function sankeyPersonProfile(record) {
+  const tags = [...new Set((record.personTags ?? []).map((tag) => tag.trim()).filter(Boolean))];
+  const explicitFemale = tags.some((tag) => /^(?:女性|女子)/u.test(tag));
+  const explicitMale = tags.some((tag) => /^(?:男性|男子)/u.test(tag));
+  const type = record.groupType;
+  const family = type === "family" || tags.includes("家族");
+  const couple = type === "couple" || type === "CP" || tags.includes("カップル");
+  const mixed = explicitFemale && explicitMale || tags.some((tag) => /男女|混合/u.test(tag))
+    || type === "XG" || type === "mixed_group" || family || couple;
+  const sex = mixed ? null : explicitFemale ? "female" : explicitMale ? "male"
+    : /^(?:G|GG)$/u.test(type ?? "") ? "female" : /^(?:B|BG)$/u.test(type ?? "") ? "male" : null;
+
+  const ageTags = new Set(tags.map((tag) => tag.replace(/^(?:女性|男性|女子|男子)[・ ]*/u, ""))
+    .map((tag) => tag === "子ども" ? "子供" : tag).filter((tag) => PERSON_AGE_ORDER.includes(tag)));
+  if ([...ageTags].some((tag) => SCHOOL_AGES.has(tag) || CHILD_AGES.has(tag))) ageTags.delete("学生");
+  if (ageTags.has("社会人") || ageTags.has("若い社会人") || ageTags.has("中高年") || ageTags.has("高齢者")) ageTags.delete("大人");
+  if (ageTags.has("若い社会人")) ageTags.delete("社会人");
+  const ages = [...ageTags];
+  const onlyChildren = ages.length > 1 && ages.every((tag) => CHILD_AGES.has(tag));
+  const multipleAges = ages.length > 1 && !onlyChildren;
+  const age = onlyChildren ? "子供"
+    : multipleAges ? (ages.every((tag) => SCHOOL_AGES.has(tag)) ? "学生" : null)
+      : ages[0] ?? null;
+
+  const roles = [...new Set([
+    ...tags.filter((tag) => PERSON_OCCUPATIONS.includes(tag) || /従業員|従事者|警備|警察/u.test(tag) && !PERSON_OTHER.includes(tag)),
+    ...tags.filter((tag) => PERSON_OTHER.includes(tag)),
+  ])];
+  const peopleCount = record.count ?? record.countMin;
+  const highSchool = ageTags.has("高校生"), university = ageTags.has("大学生");
+  const worker = ageTags.has("社会人") || ageTags.has("若い社会人");
+  const student = highSchool || university || ageTags.has("学生");
+  const groupLabel = family ? "家族" : couple ? "カップル"
+    : student && worker ? "集団"
+      : worker && ages.length === 1 && Number(peopleCount) >= 10 ? "社会人集団"
+        : highSchool && university && ages.length === 2 ? "学生" : null;
+  const group = groupLabel !== null;
+  const occupation = roles.length === 1 && !PERSON_OTHER.includes(roles[0]);
+  const lane = group ? 2 : occupation ? 1 : 0;
+  const label = groupLabel ?? (roles.length ? roles.join("・")
+    : age ?? (sex || tags.length ? "年齢不明" : "人物タグなし"));
+  const ageRank = PERSON_AGE_ORDER.indexOf(age);
+  const order = group ? 14 : sex === "female" && ageRank >= 0 ? ageRank
+    : sex === "male" && ageRank >= 0 ? 28 - ageRank : 14;
+  const displaySex = group ? null : sex;
+  const color = displaySex === "female" ? "#d393ba" : displaySex === "male" ? "#7b9bd2" : group ? "#9fdbbf" : "#a4aead";
+  const key = group ? [lane, label] : [lane, sex, age, label];
+  const personStep = group ? 2 : sex === "male" ? 4 - lane : lane;
+  return { id: JSON.stringify(key), label, color, order, group, personLane: lane, personStep };
+}
+
+export function buildTerraceSankey(records, catalog, { includeAllPlaces = false, tagLayout = false } = {}) {
   const places = new Map(catalog.map(({ code, name, color }) =>
     [code, { name: name === `意味名未登録（${code}）` ? "意味名未登録" : name, color }]));
   const nodes = new Map(), links = new Map(), paths = new Map();
@@ -148,22 +270,32 @@ export function buildTerraceSankey(records, catalog, { includeAllPlaces = false 
   };
   for (const [code, { name, color }] of places) put(2, code, name, color, Number(placeRank(code)));
   for (const record of records) {
-    if (record.isObject && !includeAllPlaces) continue;
+    if (record.isObject && (tagLayout || !includeAllPlaces)) continue;
     const codes = [...new Set(record.placeCodes)];
     if (!codes.length) {
       if (!includeAllPlaces) continue;
       codes.push("");
     }
-    const role = record.isObject ? "object" : personGroup(record);
-    const personOrder = PEOPLE.findIndex(([id]) => id === role);
-    const [roleId, roleLabel, roleColor] = PEOPLE[personOrder];
-    const person = put(0, roleId, roleLabel, roleColor, personOrder);
+    let person;
+    if (tagLayout) {
+      const { id, label, color, order, ...extra } = sankeyPersonProfile(record);
+      person = put(0, id, label, color, order, extra);
+    } else {
+      const role = record.isObject ? "object" : personGroup(record);
+      const order = PEOPLE.findIndex(([id]) => id === role);
+      const [id, label, color] = PEOPLE[order];
+      person = put(0, id, label, color, order);
+    }
     observations.push(record);
     const analysis = storedEmotionReview(record);
     const observed = analysis?.experiencer === "observed";
-    const { sections, color, order, broad, label: broadLabel } = feelingGroups(record, analysis, observed);
-    const ends = sections.map(([id, label]) => put(3, observed ? `observed:${id}` : id, label, color, order,
-      { broad, broadLabel, observed }));
+    let ends;
+    if (tagLayout) {
+      ends = [...new Set(sankeySavedFeelings(record).map(({ id, label, color, order, ...extra }) => put(3, id, label, color, order, extra)))];
+    } else {
+      const { sections, color, order, broad, label: broadLabel } = feelingGroups(record, analysis, observed);
+      ends = sections.map(([id, label]) => put(3, observed ? `observed:${id}` : id, label, color, order, { broad, broadLabel, observed }));
+    }
     const tags = [...new Map(record.activityCategories.map((tag) => [tag.id, tag])).values()];
     if (!tags.length) tags.push({ id: "untagged", label: "タグなし" });
     const value = 1 / (codes.length * tags.length * ends.length);
@@ -172,7 +304,9 @@ export function buildTerraceSankey(records, catalog, { includeAllPlaces = false 
       const location = put(2, code, place?.name ?? (code ? "意味名未登録" : "場所コードなし"),
         place?.color ?? "#a6a7a8", Number(placeRank(code)));
       const rank = activityRank(tag);
-      const activity = put(1, tag.id, tag.label, ACTIVITY_COLORS[rank], rank);
+      const lane = tagLayout ? sankeyActivityLane(record, tag) : null;
+      const activity = put(1, tagLayout ? `${tag.id}/${lane}` : tag.id, tag.label, ACTIVITY_COLORS[rank],
+        tagLayout ? lane * 100 + rank : rank, { activityTag: tag.id, lane });
       const chain = [person, activity, location, end];
       const key = JSON.stringify(chain);
       const flow = paths.get(key) ?? { nodes: chain, links: [], observations: [] };

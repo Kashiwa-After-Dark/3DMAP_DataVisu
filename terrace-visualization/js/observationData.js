@@ -3,7 +3,7 @@
  */
 import { fetchPublicRouteHistory, publicSourceLookup } from "../../backend/publicRouteApi.js?v=20261128-load-progress1";
 import { PUBLIC_SURVEY_DATE, ROUTE_SOURCES } from "../../backend/surveyConfig.js?v=20261025-01";
-import { selectTerraceObservations } from "./observationModel.js?v=20261201-sankey-scope1";
+import { selectTerraceObservations } from "./observationModel.js?v=20261203-place-comparison1";
 
 export async function loadTerraceObservations(onProgress = () => {}, { includeSurvey = false } = {}) {
   const data = await fetchPublicRouteHistory(PUBLIC_SURVEY_DATE, "ja", {

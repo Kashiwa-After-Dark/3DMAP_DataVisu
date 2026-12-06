@@ -4,12 +4,30 @@ import test from "node:test";
 import { buildPlaceCatalog } from "../js/placeSummaryModel.js";
 import { selectTerraceObservations, filterTerraceObservations } from "../js/observationModel.js";
 import { buildTerraceSankey, formatSankeyPerson, sankeyObservations, sankeyOverviewTracks,
-  sankeyRecordTracks, sankeyTrackObservations, selectSankeyTracks } from "../js/terraceSankeyModel.js";
+  sankeyRecordTracks, sankeyTrackObservations, selectSankeyTracks, summarizeSankeySelection } from "../js/terraceSankeyModel.js";
 
 const category = (id, label) => ({ id, label });
 const row = (personTags, placeCodes, activityCategories, impression, more = {}) => ({
   personTags, placeCodes, activityCategories, impression,
   placeMeanings: [{ code: "TR-02", meaning: "通路" }, { code: "TR-10", meaning: "店舗前" }], ...more,
+});
+
+test("selection breakdown counts each record once and splits its weight among matched categories", () => {
+  const first = { id: "first" }, second = { id: "second" };
+  const conversation = ["0:student", "1:conversation", "2:TR-02", "3:positive"];
+  const filming = ["0:student", "1:filming", "2:TR-02", "3:positive"];
+  const original = [
+    { record: first, nodes: conversation }, { record: first, nodes: conversation },
+    { record: first, nodes: filming }, { record: second, nodes: conversation },
+  ];
+  const overview = [{ observations: [first, second], nodes: conversation }, { observations: [first], nodes: filming }];
+  const result = summarizeSankeySelection(original, 0);
+  assert.equal(result.total, 2);
+  assert.deepEqual(result.groups.map(({ stage }) => stage), [1, 2, 3]);
+  assert.deepEqual(result.groups[0].shares, [{ id: "1:conversation", share: 0.75 }, { id: "1:filming", share: 0.25 }]);
+  assert.deepEqual(summarizeSankeySelection(overview, 0), result);
+  assert.deepEqual(summarizeSankeySelection(original, 1, (record) => record === second).groups.map(({ stage }) => stage), [0, 2, 3]);
+  assert.equal(summarizeSankeySelection([], 3).total, 0);
 });
 
 test("overview combines shared paths but preserves unique original records for selection", () => {

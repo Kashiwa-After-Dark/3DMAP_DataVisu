@@ -19,3 +19,10 @@ export function terrace2dDetailFrame(size, width, height, rightInset) {
   const offsetY = (frame.top - frame.bottom) / zoom * room * 0.075;
   return { left: frame.left / zoom, right: frame.right / zoom, top: frame.top / zoom + offsetY, bottom: frame.bottom / zoom + offsetY };
 }
+
+export function terrace2dPlaceCenter(frame, anchor, screenX = 0.5, screenY = 0.7, zoom = 1) {
+  return {
+    x: anchor.x - (frame.left + frame.right) / 2 - (frame.right - frame.left) * (screenX - 0.5) / zoom,
+    z: anchor.z + (frame.top + frame.bottom) / 2 - (frame.top - frame.bottom) * (screenY - 0.5) / zoom,
+  };
+}

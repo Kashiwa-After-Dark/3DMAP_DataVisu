@@ -5,6 +5,7 @@ import { createIcons, Play, Pause } from "https://cdn.jsdelivr.net/npm/lucide@0.
 import { filterTerraceObservations } from "./observationModel.js?v=20261123-ring-categories1";
 import { advancePeriodPlayback, PERIOD_DURATION_MS } from "./periodPlayback.js";
 import { buildPlaceCatalog } from "./placeSummaryModel.js";
+import { ui } from "./terraceLanguage.js?v=20261202-language1";
 
 const PERIODS = ["18–20", "20–22", "22–24"];
 
@@ -27,6 +28,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
   let surveyCatalog;
   let mode = "3d";
   let peoplePeriod = null;
+  let cloudLanguageDirty = false;
   let meshPeriod = null;
   let chartPeriod = null;
   let chartReady;
@@ -37,7 +39,11 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
     const overhead = getOverhead();
     overhead?.mesh.setVisible(mode === "2d");
     const selected = filterTerraceObservations(records, String(selectedPeriod));
-    overhead?.inspection.setContext({ mode, period: PERIODS[selectedPeriod], records: selected, catalog });
+    if (mode === "2d" && overhead && meshPeriod !== selectedPeriod) {
+      overhead.mesh.update(selected);
+      meshPeriod = selectedPeriod;
+    }
+    overhead?.inspection.setContext({ mode, periodIndex: selectedPeriod, records: selected, catalog });
     if (mode === "sankey") {
       const period = `${allData}:${allTime ? "all" : selectedPeriod}`;
       if (chartPeriod !== period) {
@@ -45,18 +51,16 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
         const chartRecords = allTime ? scopeRecords : allData
           ? filterTerraceObservations(scopeRecords, String(selectedPeriod)) : selected;
         const chartCatalog = allData ? (surveyCatalog ??= buildPlaceCatalog(surveyRecords)) : catalog;
-        chartReady = sankey.update(chartRecords, chartCatalog, { includeAllPlaces: allData });
+        chartReady = sankey.update(chartRecords, chartCatalog, { includeAllPlaces: allData, allTime });
         chartPeriod = period;
       }
       return chartReady;
-    } else if (mode === "2d") {
-      if (overhead && meshPeriod !== selectedPeriod) {
-        overhead.mesh.update(selected);
-        meshPeriod = selectedPeriod;
+    } else if (mode === "3d" && (peoplePeriod !== selectedPeriod || cloudLanguageDirty)) {
+      if (peoplePeriod !== selectedPeriod) {
+        people.update(selected, catalog);
+        peoplePeriod = selectedPeriod;
       }
-    } else if (peoplePeriod !== selectedPeriod) {
-      people.update(selected, catalog);
-      peoplePeriod = selectedPeriod;
+      cloudLanguageDirty = false;
       const textReady = impressionCloud.update(selected);
       if (!initial) return textReady;
       let images = 0, fonts = 0, imageStatus = "";
@@ -91,7 +95,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
   }
 
   function renderPause() {
-    const label = isPaused() ? "時間帯の自動送りを再開" : "時間帯の自動送りを一時停止";
+    const label = isPaused() ? ui("時間帯の自動送りを再開", "Resume time playback") : ui("時間帯の自動送りを一時停止", "Pause time playback");
     pause.setAttribute("aria-label", label);
     pause.title = label;
     pause.innerHTML = `<i data-period-icon="${isPaused() ? "play" : "pause"}"></i>`;
@@ -99,13 +103,17 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
   }
 
   function setPeriod(index, render = true) {
+    return setSankeyScope({ period: index, allData, allTime: false }, render);
+  }
+  function setSankeyScope({ period = selectedPeriod, allTime: time = false, allData: data = false }, render = true) {
     arcs[selectedPeriod].setAttribute("opacity", "0");
-    const wasAllTime = allTime;
-    allTime = false;
-    selectedPeriod = index;
+    const changed = allTime !== time;
+    allTime = time;
+    allData = data;
+    selectedPeriod = period;
     elapsed = 0;
     lastFrame = null;
-    if (wasAllTime) renderPause();
+    if (changed) renderPause();
     return renderPeriod(render);
   }
   buttons.forEach((button, index) => button.addEventListener("click", () => {
@@ -114,16 +122,11 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
   }));
   allTimeButton.addEventListener("click", () => {
     onManualChange();
-    allTime = !allTime;
-    elapsed = 0;
-    lastFrame = null;
-    renderPause();
-    renderPeriod();
+    setSankeyScope({ allTime: !allTime, allData });
   });
   allDataButton.addEventListener("click", () => {
     onManualChange();
-    allData = !allData;
-    renderPeriod();
+    setSankeyScope({ allTime, allData: !allData });
   });
   pause.addEventListener("click", () => {
     onManualChange();
@@ -138,8 +141,17 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
   pause.disabled = false;
 
   return {
+    refreshLanguage() {
+      renderPause();
+      if (mode === "3d") void impressionCloud.update(filterTerraceObservations(records, String(selectedPeriod)));
+      else cloudLanguageDirty = true;
+      getOverhead()?.refreshLanguage();
+      chartPeriod = null;
+      if (mode === "sankey") return renderMode();
+    },
     animate(now) {
-      if (guided || isPaused() || getOverhead()?.inspection.isPinned() || (mode === "sankey" && sankey.hasSelection()) || document.hidden) {
+      if (guided || isPaused() || getOverhead()?.inspection.isPinned() || getOverhead()?.comparison.isOpen()
+          || (mode === "sankey" && sankey.hasSelection()) || document.hidden) {
         lastFrame = null;
         return false;
       }
@@ -154,6 +166,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
     },
     setMode(next, initial = false) {
       mode = next;
+      getOverhead()?.comparison.show(mode === "2d");
       if (mode !== "sankey") allTime = allData = false;
       lastFrame = null;
       sankey.show(mode === "sankey");
@@ -163,6 +176,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
       return renderPeriod(true, initial);
     },
     setPeriod,
+    setSankeyScope,
     setGuided(value) {
       guided = value;
       lastFrame = null;

@@ -9,10 +9,10 @@ import { GAME_STYLE, TERRACE_NIGHT, gameFogRange } from "./gameAppearance.js?v=2
 import { createAutoCamera } from "./autoCamera.js?v=20261116-monitor1";
 import { createCameraFocus } from "./cameraFocus.js?v=observation-focus1";
 import { observationFocusView } from "./observationFocusView.js";
-import { terrace2dDetailFrame } from "./focused2dFrame.js?v=20261123-detail2d1";
-import { initial3dView } from "./initial3dView.js?v=20261123-deck-view1";
+import { terrace2dDetailFrame, terrace2dPlaceCenter } from "./focused2dFrame.js?v=20261203-place-zoom1";
+import { initial3dView } from "./initial3dView.js?v=20261202-right-view1";
 
-export function createTerraceView(canvas, onViewChange, { zoomLocked = false, returnAngle = false, night = false } = {}) {
+export function createTerraceView(canvas, onViewChange, { zoomLocked = false, returnAngle = false, night = false, fixed2d = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "default" });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.localClippingEnabled = true;
@@ -58,12 +58,50 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
   const size = new THREE.Vector3();
   const homeAngle = new THREE.Spherical();
   let observationFocus = null;
+  let placeAnchor = null, placePan = null;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let angleReturn = null;
   const renderListeners = new Set();
   const beforeRenderListeners = new Set();
   const animationListeners = new Set();
   const heading = document.querySelector("#north-arrow");
+  function moveOverhead(x, z, zoom) {
+    overhead.position.x = controls.target.x = x;
+    overhead.position.z = controls.target.z = z;
+    if (overhead.zoom !== zoom) {
+      overhead.zoom = zoom;
+      overhead.updateProjectionMatrix();
+    }
+    overhead.updateMatrixWorld();
+    dirty = true;
+  }
+  function panOverhead(target, immediate = false) {
+    placePan = null;
+    if (immediate || reducedMotion.matches) moveOverhead(target.x, target.z, target.zoom);
+    else placePan = { target, x: overhead.position.x, z: overhead.position.z, zoom: overhead.zoom, start: null };
+  }
+  function focusPlace(anchor, immediate = false) {
+    if (mode !== "2d" || !anchor) return;
+    placeAnchor = anchor;
+    const y = width <= 860 ? 0.54 : 0.73;
+    const zoom = 1.17;
+    panOverhead({ ...terrace2dPlaceCenter(overhead, anchor, 0.5, y, zoom), zoom }, immediate);
+  }
+  function clearPlaceFocus() {
+    if (mode !== "2d" || !placeAnchor) return;
+    placeAnchor = null;
+    panOverhead({ x: center.x, z: center.z, zoom: 1 });
+  }
+  animationListeners.add((time) => {
+    if (!placePan) return false;
+    placePan.start ??= time;
+    const t = Math.min(1, (time - placePan.start) / 450);
+    const w = t * t * (3 - 2 * t);
+    moveOverhead(THREE.MathUtils.lerp(placePan.x, placePan.target.x, w), THREE.MathUtils.lerp(placePan.z, placePan.target.z, w),
+      THREE.MathUtils.lerp(placePan.zoom, placePan.target.zoom, w));
+    if (t === 1) placePan = null;
+    return true;
+  });
   const cameraFocus = createCameraFocus({ camera: perspective, controls,
     onAnimate(listener) { animationListeners.add(listener); } });
   const autoCamera = createAutoCamera({ camera: perspective, controls, canvas,
@@ -122,13 +160,16 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
     perspective.updateProjectionMatrix();
     if (bounds) {
       const anchor = observationFocus?.anchor;
+      const overheadAnchor = placeAnchor;
       reset();
       if (anchor && mode === "3d") focusObservation(anchor, true);
+      if (overheadAnchor && mode === "2d") focusPlace(overheadAnchor, true);
     }
     dirty = true;
   }
   function reset() {
     observationFocus = null;
+    placeAnchor = placePan = null;
     cancelAngleReturn();
     cameraFocus.stop();
     autoCamera.stop();
@@ -158,8 +199,7 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
       overhead.top = span.height / 2;
       overhead.bottom = -span.height / 2;
       if (topDownBounds) {
-        const tools = document.querySelector(".model-mode-tools");
-        const inset = tools ? canvas.getBoundingClientRect().right - tools.getBoundingClientRect().left + 18 : 0;
+        const inset = Number.parseFloat(getComputedStyle(canvas).getPropertyValue("--map-2d-inset")) || 0;
         Object.assign(overhead, terrace2dDetailFrame(size, width, height, inset));
       }
       overhead.zoom = 1;
@@ -185,6 +225,7 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
     }
     camera = mode === "3d" ? perspective : overhead;
     controls.object = camera;
+    controls.enabled = !fixed2d || mode === "3d";
     controls.enableRotate = mode === "3d";
     controls.minPolarAngle = mode === "3d" ? Math.PI * 0.08 : 0;
     controls.maxPolarAngle = mode === "3d" ? Math.PI * 0.45 : Math.PI / 2;
@@ -258,7 +299,7 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
   new ResizeObserver(resize).observe(canvas);
   resize();
   render();
-  return { scene, reset, setMode, zoom, focusAt, focusObservation, clearObservationFocus, autoCamera, refreshShadows, getCamera() { return camera; }, onAnimate(listener) { animationListeners.add(listener); return () => animationListeners.delete(listener); }, onBeforeRender(listener) { beforeRenderListeners.add(listener); return () => beforeRenderListeners.delete(listener); }, onRender(listener) { renderListeners.add(listener); return () => renderListeners.delete(listener); }, setBounds(value, tourArea = value, topDownArea = null, detail3dArea = topDownArea) {
+  return { scene, reset, setMode, zoom, focusAt, focusObservation, clearObservationFocus, focusPlace, clearPlaceFocus, autoCamera, refreshShadows, getCamera() { return camera; }, onAnimate(listener) { animationListeners.add(listener); return () => animationListeners.delete(listener); }, onBeforeRender(listener) { beforeRenderListeners.add(listener); return () => beforeRenderListeners.delete(listener); }, onRender(listener) { renderListeners.add(listener); return () => renderListeners.delete(listener); }, setBounds(value, tourArea = value, topDownArea = null, detail3dArea = topDownArea) {
     bounds = value;
     tourBounds = tourArea;
     topDownBounds = topDownArea;
