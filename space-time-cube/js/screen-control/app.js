@@ -530,6 +530,8 @@ async function loadGpx() {
   updateCameraVisualDensity();
   focusCameraOnRoute();
   updateTimeline(0);
+  playToggle.disabled = false;
+  togglePlayback();
 }
 
 function addRouteLines() {
@@ -1413,6 +1415,7 @@ function focusCameraOnMemo(memo) {
 }
 
 function togglePlayback() {
+  if (playToggle.disabled) return;
   if (isPlaying) {
     stopPlayback();
     return;
