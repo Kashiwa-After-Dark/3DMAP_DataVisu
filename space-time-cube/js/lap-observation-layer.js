@@ -23,6 +23,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
   const dotGeometry = new THREE.SphereGeometry(1.7, 10, 8);
   let previous = [];
   let previousColors = [];
+  const arrivals = new Map();
   const materials = new Map();
   const lapHeight = (lap) => heightForTime(start + (lap + .5) * LAP_MS);
   const margin = (heightForTime(start + LAP_MS) - heightForTime(start)) * .15;
@@ -34,7 +35,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     return materials.get(color);
   }
 
-  function update(selected, getVisual) {
+  function update(selected, getVisual, playbackFrame = null) {
     if (!group.visible) return;
     const records = selected.flatMap((memo) => {
       const placement = placements.get(memo);
@@ -42,12 +43,22 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       const { id, color } = getVisual(memo);
       return [{ ...placement, category: id, color }];
     });
+    if (playbackFrame === null) arrivals.clear();
+    else {
+      const seen = new Set(previous);
+      for (const { memo } of records) {
+        if (!seen.has(memo)) arrivals.set(memo, playbackFrame + 420);
+      }
+    }
     if (records.length === previous.length && records.every((record, i) =>
       record.memo === previous[i] && record.category === previousColors[i][0] &&
       record.color === previousColors[i][1])) return;
     previous = records.map(({ memo }) => memo);
     previousColors = records.map(({ category, color }) => [category, color]);
-    for (const mesh of group.children) if (mesh.geometry !== dotGeometry) mesh.geometry.dispose();
+    for (const mesh of group.children) {
+      if (mesh.geometry !== dotGeometry) mesh.geometry.dispose();
+      mesh.userData.highlight?.dispose();
+    }
     group.clear();
     for (const entry of materials.values()) entry.dispose();
     materials.clear();
@@ -81,6 +92,37 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     }
   }
 
+  function animate(now) {
+    for (const [memo, until] of arrivals) if (until <= now) arrivals.delete(memo);
+    if (!group.visible) return;
+    for (const mesh of group.children) {
+      const { memo, levels, highlight } = mesh.userData;
+      if (!arrivals.size && !highlight) continue;
+      let until = memo ? arrivals.get(memo) ?? 0 : 0;
+      for (const level of levels ?? []) {
+        for (const record of level.records) until = Math.max(until, arrivals.get(record.memo) ?? 0);
+      }
+      if (until <= now) {
+        if (highlight) {
+          mesh.material = mesh.userData.baseMaterial;
+          highlight.dispose();
+          mesh.userData.highlight = null;
+        }
+        continue;
+      }
+      if (!highlight) {
+        mesh.userData.baseMaterial = mesh.material;
+        mesh.userData.highlight = mesh.material.clone();
+        mesh.material = mesh.userData.highlight;
+      }
+      const strength = (until - now) / 420;
+      mesh.material.opacity = .58 + .37 * strength;
+      mesh.material.color.copy(mesh.userData.baseMaterial.color).lerp(white, .28 * strength);
+    }
+  }
+
+  const white = new THREE.Color(0xffffff);
+
   function pick(raycaster) {
     if (!group.visible) return null;
     const hit = raycaster.intersectObjects(group.children, false)[0];
@@ -91,5 +133,5 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     return nearest.records[0].memo;
   }
 
-  return { setVisible(visible) { group.visible = visible; }, update, pick };
+  return { setVisible(visible) { group.visible = visible; arrivals.clear(); }, update, animate, pick };
 }

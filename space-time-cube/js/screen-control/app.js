@@ -39,7 +39,8 @@ import { createStationFlowView } from "../movement-visualization/station-flow-vi
 import { createViewToggle } from "./view-mode.js";
 import { formatTime } from "../shared/formatters.js";
 import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
-import { createLapObservationLayer } from "../lap-observation-layer.js";
+import { createLapObservationLayer } from "../lap-observation-layer.js?v=pulse1";
+import { createLapRouteTrail } from "../lap-route-trail.js?v=2";
 import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
 import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=20261029-perf1";
@@ -115,6 +116,9 @@ const conventionalMarkers = new THREE.Group();
 gpxGroup.add(conventionalMarkers);
 let lapLayer = null;
 let lapMode = false;
+let lapTrailStartedAt = 0;
+let lapTrailEnd = null;
+let updateLapRouteTrail = null;
 let memosBySource = new Map();
 let activeMemo = null;
 let hoveredMemo = null;
@@ -278,6 +282,8 @@ for (const [id, compare] of [["cube-overview", false], ["cube-fieldwork", true]]
   document.getElementById(id)?.addEventListener("click", () => {
     if (lapMode === compare) return;
     lapMode = compare;
+    lapTrailStartedAt = performance.now();
+    lapTrailEnd = null;
     conventionalMarkers.visible = !compare;
     lapLayer?.setVisible(compare);
     for (const [key, selected] of [["cube-overview", !compare], ["cube-fieldwork", compare]]) {
@@ -458,6 +464,7 @@ async function loadGpx() {
     start: timelineStart, end: timelineEnd, heightForTime: timeToHeight,
   });
   lapLayer.setVisible(lapMode);
+  updateLapRouteTrail = createLapRouteTrail(gpxGroup, routeTracks, geoToWorld, timeToHeight);
   timeSlider.max = String(Math.round((timelineEnd - timelineStart) / 1000));
   timelineRange.setMax(Number(timeSlider.max));
   playbackScale = Number(timeSlider.max) / PLAYBACK_DURATION_SECONDS;
@@ -1120,11 +1127,12 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
       && currentTime <= points[points.length - 1].time;
     const visibleRouteCount = Math.max(0, routeCount - routeStart);
     const routeHasStarted = visibleRouteCount > 1;
-    fullRouteLine.visible = markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
+    fullRouteLine.visible = !lapMode && markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
     fullRouteLine.geometry.setDrawRange(routeStart, visibleRouteCount);
-    line.visible = markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
+    line.visible = !lapMode && markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
     line.geometry.setDrawRange(routeStart, visibleRouteCount);
-    head.visible = markerVisualMode === "attribute" && sourceVisible && routeIsActive;
+    head.visible = !lapMode && markerVisualMode === "attribute" && sourceVisible && routeIsActive;
+    head.userData.connector.visible = !lapMode;
     if (head.visible) {
       const headTime = Math.min(currentTime, points[points.length - 1].time);
       head.position.copy(getTrackPositionAtTime(points, headTime));
@@ -1144,7 +1152,7 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
       : 0;
     const routeCount = countPointsUntil(points, currentTime);
     const curtainSegmentCount = Math.max(0, routeCount - 1 - curtainStart);
-    curtain.visible = markerVisualMode === "attribute" && sourceIsVisible(sourceId) && curtainSegmentCount > 0;
+    curtain.visible = !lapMode && markerVisualMode === "attribute" && sourceIsVisible(sourceId) && curtainSegmentCount > 0;
     curtain.geometry.setDrawRange(curtainStart * 6, curtainSegmentCount * 6);
     curtainDepth.visible = curtain.visible;
   }
@@ -1156,7 +1164,7 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
       && memo.time <= currentTime
     ),
   );
-  if (lapMode) lapLayer?.update(filteredMemos, getCurrentObservationVisual);
+  if (lapMode) lapLayer?.update(visibleMemos, getCurrentObservationVisual, playback ? performance.now() : null);
   const visibleMemoSet = new Set(visibleMemos);
   const recentMemos = new Set(
     visibleMemos.slice(-10),
@@ -1437,9 +1445,14 @@ function togglePlayback() {
   playStartOffset = playbackRange.offset;
   playbackStopOffset = playbackRange.max;
   playStartMs = performance.now();
+  lapTrailStartedAt = playStartMs;
+  lapTrailEnd = null;
 }
 
 function stopPlayback({ ended = false } = {}) {
+  lapTrailEnd = ended && isPlaying && lapMode ? {
+    frame: performance.now(), offset: playbackStopOffset, rate: playbackScale * playbackRate,
+  } : null;
   isPlaying = false;
   playbackEnded = ended;
   timelineRange.endPlayback({ preserveReplay: ended });
@@ -1880,6 +1893,25 @@ function animate() {
       : 0.58 + pulseWave * 0.12;
   }
   timelineInstruments.updateCompass(activeCamera);
+  const tailAge = lapTrailEnd ? Math.max(0, frameMs - lapTrailEnd.frame) : 0;
+  const showLapTrail = lapMode && (isPlaying || (lapTrailEnd && tailAge < 1000));
+  const rate = lapTrailEnd?.rate ?? playbackScale * playbackRate;
+  const trailOffset = lapTrailEnd?.offset ?? Math.min(playbackStopOffset,
+    playStartOffset + Math.max(0, frameMs - playStartMs) / 1000 * rate);
+  const trailTime = timelineStart + trailOffset * 1000;
+  const lapStart = timelineStart + Math.floor((trailTime - timelineStart - (lapTrailEnd ? 1 : 0)) / 1800000) * 1800000;
+  const playedMs = Math.max(0, (lapTrailEnd?.frame ?? frameMs) - lapTrailStartedAt);
+  updateLapRouteTrail?.(showLapTrail ? trailTime : null, Math.max(lapStart,
+    timelineStart + timelineRange.getStartSeconds() * 1000, trailTime - playedMs * rate),
+  rate * 1000, tailAge * rate, sourceIsVisible);
+  if (lapMode) {
+    lapLayer?.animate(performance.now());
+    for (const { head, points, sourceId } of elapsedRouteLines) {
+      head.visible = isPlaying && sourceIsVisible(sourceId) &&
+        trailTime >= points[0].time && trailTime <= points.at(-1).time;
+      if (head.visible) head.position.copy(getTrackPositionAtTime(points, trailTime));
+    }
+  }
   if (activeMemo && !lapMode) {
     coordinateConnector.update(activeMemo, activeCamera);
   } else {
