@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldwork Space-Time Cube</title>
+<link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru&family=Ubuntu&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--surface:#07111c;--panel:#0a1724;--accent:#72c7dc;--text:#edf7fa;--muted:#aac2cd;--line:rgba(114,199,220,.44)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text);font:16px/1.55 Ubuntu,"Kiwi Maru",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.75rem 1.5rem;padding:1rem 1.5rem;border-bottom:1px solid var(--accent)}
+.identity{border-left:2px solid var(--accent);padding-left:.75rem}
+.identity strong{color:var(--accent);font-size:.875rem;letter-spacing:.1em}
+h1{margin:.2rem 0;font-size:clamp(1.25rem,3vw,1.65rem);font-weight:500}
+#date{color:var(--muted);font-size:.875rem}
+header a{display:inline-block;color:var(--text);text-decoration:none}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,22rem)}
+canvas{display:block;width:100%;height:max(430px,72dvh);touch-action:none}
+aside{min-width:0;background:var(--panel);padding:1rem;border-left:1px solid var(--line)}
+section>p{margin:0;padding:.75rem 1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.875rem}
+label{display:grid;gap:.3rem;margin-bottom:.7rem}
+select,button,header a{border:1px solid var(--line);border-radius:2px;background:#0d2030;color:var(--text);font:inherit;max-width:100%;min-width:0;padding:.4rem .65rem}
+button,header a,input{cursor:pointer}
+button:hover,header a:hover{border-color:var(--accent);background:#142d40}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+fieldset{min-width:0;margin:1rem 0;border:1px solid var(--line)}
+legend{color:var(--accent);padding:0 .4rem}
+#legend label{display:flex;align-items:center;gap:.5rem;margin:.3rem 0}
+input{accent-color:var(--accent)}
+.swatch{flex:none;width:1em;height:1em;border:1px solid var(--muted);border-radius:2px}
+#status{color:var(--muted);font-size:.875rem}
+#detail{white-space:pre-wrap;overflow-wrap:anywhere}
+#detail:not(:empty){border-top:1px solid var(--line);margin-top:1rem}
+#detail strong{color:var(--accent)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}canvas{height:max(340px,55dvh)}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.166.1/build/three.module.js","three/addons/":"https://unpkg.com/three@0.166.1/examples/jsm/"}}
+</script>
+<header>
+  <div class="identity"><strong>KASHIWA AFTER DARK</strong><h1>Fieldwork Space-Time Cube</h1><span id="date"></span></div>
+  <a id="overview-link" href="./">Space-Time Cube に戻る</a>
+</header>
+<main>
+  <section aria-label="柏駅の時空間キューブ">
+    <canvas id="cube" aria-label="観察位置と観察時刻の3D表示"></canvas>
+    <p>帯の幅は区間・予定周回・分類ごとの記録件数です。空白は対象の記録がないことを示します。帯の接続は集計値の比較用で、活動の継続や人物の追跡を表しません。</p>
+  </section>
+  <aside aria-label="表示設定と観察記録">
+    <label>高さの表示<select id="height-mode"><option value="lap">周回単位</option><option value="time">実時刻</option></select></label>
+    <label>区間長の目安<select id="segment-size"><option value="15">15 m</option><option value="25" selected>25 m</option><option value="40">40 m</option></select></label>
+    <p>代表軌跡から約15 mを超える記録は、元の位置に個別表示します。</p>
+    <label>色分け<select id="mode"><option value="activity">観察内容・行動</option><option value="emotion">観察者の感情</option></select></label>
+    <label>時間帯（JST）<select id="period"><option value="">すべて</option></select></label>
+    <button id="reset" type="button">視点を戻す</button>
+    <details>
+      <summary>予定周回の表示切替</summary>
+      <p>18:00 JSTを起点とする30分枠です。個々の実測周回境界とは異なる場合があります。</p>
+      <div id="laps"></div>
+    </details>
+    <fieldset><legend>凡例・表示する分類</legend><div id="legend"></div></fieldset>
+    <p id="status" role="status">調査データを読み込んでいます…</p>
+    <label>観察記録<select id="records"><option value="">立体をクリック、または一覧から選択</option></select></label>
+    <article id="detail" aria-live="polite"></article>
+  </aside>
+</main>
+<script type="module" src="./js/fieldwork.js?v=cube-layer1"></script>
+</html>
