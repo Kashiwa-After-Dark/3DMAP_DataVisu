@@ -1,17 +1,19 @@
 /** ファイル概要: テラス模型、時間帯別の人型、2D行動メッシュとサンキー図を起動する。 */
-import { createTerraceView } from "./mapView.js?v=20261203-place-zoom1";
+import { createTerraceView } from "./mapView.js?v=20261206-slide-overlay";
 import { loadTerraceModel } from "./model.js?v=20261202-clear-route1";
 import { bindModelViewSwitch } from "./modelViewSwitch.js?v=20261126-guide1";
 import { createPeopleDemo } from "./peopleDemo.js?v=20261129-prewarm1";
 import { createFigureFactory } from "./peopleFigure.js?v=20261129-prewarm1";
-import { createDeckRouteLayer } from "./deckRouteLayer.js?v=20261202-grain-flow1";
-import { bindPeoplePeriodControls } from "./peoplePeriodControls.js?v=20261203-place-comparison1";
-import { createImpressionCloud, prewarmImpressionFont } from "./impressionCloud.js?v=20261202-language1";
+import { createDeckRouteLayer } from "./deckRouteLayer.js?v=20261206-shared-dots";
+import { bindPeoplePeriodControls } from "./peoplePeriodControls.js?v=20261206-slide-overlay";
+import { createImpressionCloud, prewarmImpressionFont } from "./impressionCloud.js?v=20261206-layer-fade";
+import { createTerracePlacePins } from "./terracePlacePins.js?v=20261206-layer-fade";
 import { loadTerraceObservations } from "./observationData.js?v=20261203-place-comparison1";
 import { buildPlaceCatalog } from "./placeSummaryModel.js";
-import { createTerraceSankey } from "./terraceSankey.js?v=20261206-sankey-no-lane-headings";
-import { bindTerraceGuide } from "./terraceGuide.js?v=20261204-slide-stage";
-import { buildTerraceGuide } from "./terraceGuideModel.js?v=20261204-slide1";
+import { createTerraceSankey } from "./terraceSankey.js?v=20261206-category-gaps";
+import { bindTerraceFooter } from "./terraceFooter.js?v=20261206-sankey-footer-controls";
+import { readDeckView, deckViewParams } from "./deckViewState.js";
+import { bindSlideOverlay } from "./slideOverlay.js";
 import { createLoadingProgress } from "./loadingProgress.js?v=20261128-load-progress1";
 import { bindTerraceLanguage, ui } from "./terraceLanguage.js?v=20261202-language1";
 
@@ -80,23 +82,28 @@ try {
 
   const canvas = document.querySelector("#map");
   const toolbar = document.querySelector(".model-mode-tools");
+  toolbar.querySelector("#terrace-reload").addEventListener("click", () => location.reload());
   const prepareStatus = document.querySelector("#prepare-2d");
   const app = document.querySelector(".model-only");
+  const requestedView = readDeckView(location.search);
+  const guideLink = document.querySelector("#terrace-guide-toggle");
   app.dataset.mapView = "3d";
   let periodControls = null;
   let overhead = null, overheadReady = null, modeRevision = 0;
   let deckRoute = null;
-  let walkthrough, modeReady, comparisonSelection;
+  let modeReady, comparisonSelection, placePins;
   bindTerraceLanguage(() => {
-    walkthrough?.refreshLanguage();
+    footerLegend.refreshLanguage();
+    placePins?.refreshLanguage();
     const selection = comparisonSelection;
     Promise.resolve(periodControls?.refreshLanguage()).then(() => {
       if (selection && selection === comparisonSelection && app.dataset.mapView === "sankey" && sankey.hasSelection() === false) {
         sankey.highlightComparison(selection);
-      } else walkthrough?.refreshHighlight();
+      }
     });
     view.invalidate();
   });
+  const footerLegend = bindTerraceFooter(app);
   const view = createTerraceView(canvas, (mode) => {
     overhead?.appearance.setVisible(mode === "2d");
     if (deckRoute) deckRoute.visible = mode === "3d";
@@ -122,10 +129,11 @@ try {
   const sankey = createTerraceSankey(document.querySelector("#terrace-sankey"));
   if (recordsStage.dataset.status !== "done") await showStage("records", recordsStage.dataset.detail);
   const { records, catalog, surveyRecords } = await recordsReady;
+  placePins = createTerracePlacePins({ app, view, model, canvas, catalog, impressionCloud });
   await showStage("details", "人物の歩行経路と配置を準備中");
 
   function prepareOverhead() {
-    overheadReady ??= import("./terrace2dView.js?v=20261204-slide1").then(({ createTerrace2dView }) => {
+    overheadReady ??= import("./terrace2dView.js?v=20261206-sankey-footer-controls").then(({ createTerrace2dView }) => {
       overhead = createTerrace2dView(view, model, canvas, records, {
         catalog, onTrace: traceComparison,
       });
@@ -160,13 +168,12 @@ try {
     view.setMode(mode);
     prepareStatus.hidden = true;
     return modeReady;
-  }, stopGuidedSelection);
-  function stopGuidedSelection() {
+  }, clearComparisonSelection);
+  function clearComparisonSelection() {
     comparisonSelection = null;
-    walkthrough?.close();
   }
   async function traceComparison(selection) {
-    stopGuidedSelection();
+    clearComparisonSelection();
     comparisonSelection = { ...selection, onClose: () => { comparisonSelection = null; } };
     const current = comparisonSelection;
     periodControls.setSankeyScope({ period: selection.period ?? undefined, allTime: selection.period === null }, false);
@@ -176,20 +183,43 @@ try {
   periodControls = bindPeoplePeriodControls({
     people,
     impressionCloud,
+    placePins,
     getOverhead: () => overhead,
     sankey,
     records,
     catalog,
     surveyRecords,
     onDetailsProgress: updateProgress,
-    onManualChange: stopGuidedSelection,
+    onManualChange: clearComparisonSelection,
   });
-  if (!startIn3d) await selectMode("2d");
+  if (requestedView.period !== null || requestedView.allTime || requestedView.allData) {
+    periodControls.setSankeyScope({ period: requestedView.period ?? undefined,
+      allTime: requestedView.allTime, allData: requestedView.allData }, false);
+  }
+  if (requestedView.view && requestedView.view !== "3d") await selectMode(requestedView.view);
+  else if (!startIn3d) await selectMode("2d");
   else await periodControls.setMode("3d", true);
-  await showProgress(0.94, "初回表示の素材を準備済み・解説を準備中");
-  const guide = buildTerraceGuide(records, catalog, surveyRecords);
-  walkthrough = bindTerraceGuide({ guide, app, view, canvas, getAnchor: impressionCloud.getAnchor,
-    sankey, periods: periodControls, selectMode, getComparison: () => overhead?.comparison });
+  function updateGuideLink() {
+    const params = deckViewParams({ ...periodControls.getDeckScope(), view: app.dataset.mapView,
+      lang: document.documentElement.lang });
+    guideLink.href = `./web-slides/?${params}`;
+    return params;
+  }
+  updateGuideLink();
+  guideLink.addEventListener("pointerenter", updateGuideLink);
+  guideLink.addEventListener("focus", updateGuideLink);
+  bindSlideOverlay(guideLink, {
+    getParams: updateGuideLink,
+    onVisibility(open) {
+      view.setRenderSuspended(open);
+      periodControls.resetPlaybackClock();
+    },
+    onSelectView(mode) {
+      if (mode === app.dataset.mapView) return;
+      clearComparisonSelection();
+      selectMode(mode);
+    },
+  });
   await showStage("draw", "表示内容を準備済み・最初の描画を待機中");
   await new Promise((resolve) => {
     const unsubscribe = view.onRender(() => { unsubscribe(); resolve(); });
@@ -200,6 +230,7 @@ try {
   await afterPaint();
   loading.hidden = true;
   toolbar.hidden = false;
+  placePins.startIntro();
   view.onAnimate(periodControls.animate);
 } catch (error) {
   console.error("Terrace model initialization failed", error);

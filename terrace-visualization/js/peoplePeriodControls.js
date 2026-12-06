@@ -9,13 +9,11 @@ import { ui } from "./terraceLanguage.js?v=20261202-language1";
 
 const PERIODS = ["18–20", "20–22", "22–24"];
 
-export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead, sankey, records, catalog, surveyRecords,
+export function bindPeoplePeriodControls({ people, impressionCloud, placePins, getOverhead, sankey, records, catalog, surveyRecords,
   onDetailsProgress = () => {}, onManualChange = () => {} }) {
-  const dial = document.querySelector(".people-period-control");
-  const buttons = [...dial.querySelectorAll("[data-people-period]")];
-  const arcs = buttons.map((button) => button.querySelector(".period-arc-progress"));
-  const current = dial.querySelector("#selected-people-period");
-  const pause = dial.querySelector("#people-demo-pause");
+  const timeline = document.querySelector(".people-period-control");
+  const buttons = [...timeline.querySelectorAll("[data-people-period]")];
+  const pause = timeline.querySelector("#people-demo-pause");
   const allTimeButton = document.querySelector("#sankey-all-time");
   const allDataButton = document.querySelector("#sankey-all-data");
   let selectedPeriod = 0;
@@ -80,12 +78,11 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
 
   function renderProgress() {
     const fill = allTime ? 0 : elapsed / PERIOD_DURATION_MS * 100;
-    arcs[selectedPeriod].setAttribute("stroke-dasharray", `${fill.toFixed(2)} 100`);
-    arcs[selectedPeriod].setAttribute("opacity", fill > 0 ? "1" : "0");
+    timeline.style.setProperty("--period-progress", `${fill.toFixed(2)}%`);
   }
 
   function renderPeriod(render = true, initial = false) {
-    current.textContent = allTime ? "18–24" : PERIODS[selectedPeriod];
+    timeline.classList.toggle("is-all-time", allTime);
     buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(!allTime && index === selectedPeriod)));
     allTimeButton.setAttribute("aria-pressed", String(allTime));
     allDataButton.setAttribute("aria-pressed", String(allData));
@@ -106,7 +103,6 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
     return setSankeyScope({ period: index, allData, allTime: false }, render);
   }
   function setSankeyScope({ period = selectedPeriod, allTime: time = false, allData: data = false }, render = true) {
-    arcs[selectedPeriod].setAttribute("opacity", "0");
     const changed = allTime !== time;
     allTime = time;
     allData = data;
@@ -136,7 +132,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
     renderPause();
   });
   renderPause();
-  dial.hidden = false;
+  timeline.hidden = false;
   document.addEventListener("visibilitychange", () => { lastFrame = null; });
   pause.disabled = false;
 
@@ -172,13 +168,14 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
       sankey.show(mode === "sankey");
       renderPause();
       people.setVisible(mode === "3d");
-      impressionCloud.setVisible(mode === "3d");
+      placePins.setVisible(mode === "3d");
       return renderPeriod(true, initial);
     },
     setPeriod,
     setSankeyScope,
     setGuided(value) {
       guided = value;
+      placePins.setGuided(value);
       lastFrame = null;
       if (value && allData) {
         allData = false;
@@ -186,5 +183,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, getOverhead,
       }
     },
     getSelectedPeriod() { return allTime ? "全時間" : PERIODS[selectedPeriod]; },
+    getDeckScope() { return { period: selectedPeriod, allTime, allData }; },
+    resetPlaybackClock() { lastFrame = null; },
   };
 }

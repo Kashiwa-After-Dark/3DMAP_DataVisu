@@ -26,6 +26,12 @@ const ageLabels = {
   A: "Middle-aged adults", S: "Older adults", MX: "Mixed ages", UN: "Unknown",
 };
 
+export function placeActivityEntries(activities, colorForTag) {
+  return activities.map(({ id, label, periods }, index) => ({
+    id, label: activityText(id, label), periods, color: colorForTag(id) ?? fallbackColors[index % fallbackColors.length],
+  }));
+}
+
 export function createPlaceInsights(root, colorForTag) {
   let attribute = "group";
   function bar(parts, total) {
@@ -220,10 +226,7 @@ export function createPlaceInsights(root, colorForTag) {
     };
     const activity = makePanel("行動", "Activity");
     activity.setAttribute("data-place-connector", "activity");
-    const activityEntry = ({ id, label, periods }, index) => ({
-      id, label: activityText(id, label), periods, color: colorForTag(id) ?? fallbackColors[index % fallbackColors.length],
-    });
-    const activities = deckSummary.activities.map(activityEntry);
+    const activities = placeActivityEntries(deckSummary.activities, colorForTag);
     const localById = new Map(localSummary.activities.map(({ id, periods }) => [id, periods]));
     for (const slot of ["all", period]) {
       const group = node("section", null, "place-stack-group");
@@ -243,19 +246,11 @@ export function createPlaceInsights(root, colorForTag) {
     const stacks = makePanel("行動内訳", "Activity breakdown");
     stacks.setAttribute("data-place-connector", "breakdown");
     const colorById = new Map(activities.map(({ id, color }) => [id, color]));
-    const localActivities = localSummary.activities.map(activityEntry)
-      .map((entry) => ({ ...entry, color: colorById.get(entry.id) ?? entry.color }));
+    const localActivities = placeActivityEntries(localSummary.activities, (id) => colorById.get(id) ?? colorForTag(id));
     const counts = COMPARISON_PERIODS.map((_, i) => localActivities.map(({ periods }) => periods[i]));
     stacks.append(stackChart(COMPARISON_PERIODS, localActivities, counts));
     const breakdown = node("div", null, "place-breakdown-column");
     breakdown.append(stacks);
-    if (activities.length) {
-      const key = node("section", null, "place-insight-panel place-activity-key");
-      key.setAttribute("aria-label", ui("行動タグの色凡例", "Activity tag color key"));
-      key.tabIndex = 0;
-      key.append(legend(activities));
-      breakdown.append(key);
-    }
     root.replaceChildren(activity, compare, breakdown);
     root.hidden = false;
   }

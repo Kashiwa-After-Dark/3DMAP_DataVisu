@@ -52,6 +52,7 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
   let initial3dBounds = null;
   let mode = "3d";
   let dirty = true;
+  let renderFrame, renderSuspended = false;
   let width = 1;
   let height = 1;
   const center = new THREE.Vector3();
@@ -294,12 +295,21 @@ export function createTerraceView(canvas, onViewChange, { zoomLocked = false, re
       for (const listener of renderListeners) listener();
       dirty = false;
     }
-    requestAnimationFrame(render);
+    renderFrame = requestAnimationFrame(render);
+  }
+  function setRenderSuspended(value) {
+    if (renderSuspended === value) return;
+    renderSuspended = value;
+    if (value) cancelAnimationFrame(renderFrame);
+    else {
+      dirty = true;
+      renderFrame = requestAnimationFrame(render);
+    }
   }
   new ResizeObserver(resize).observe(canvas);
   resize();
   render();
-  return { scene, reset, setMode, zoom, focusAt, focusObservation, clearObservationFocus, focusPlace, clearPlaceFocus, autoCamera, refreshShadows, getCamera() { return camera; }, onAnimate(listener) { animationListeners.add(listener); return () => animationListeners.delete(listener); }, onBeforeRender(listener) { beforeRenderListeners.add(listener); return () => beforeRenderListeners.delete(listener); }, onRender(listener) { renderListeners.add(listener); return () => renderListeners.delete(listener); }, setBounds(value, tourArea = value, topDownArea = null, detail3dArea = topDownArea) {
+  return { scene, reset, setMode, zoom, focusAt, focusObservation, clearObservationFocus, focusPlace, clearPlaceFocus, autoCamera, refreshShadows, setRenderSuspended, getCamera() { return camera; }, onAnimate(listener) { animationListeners.add(listener); return () => animationListeners.delete(listener); }, onBeforeRender(listener) { beforeRenderListeners.add(listener); return () => beforeRenderListeners.delete(listener); }, onRender(listener) { renderListeners.add(listener); return () => renderListeners.delete(listener); }, setBounds(value, tourArea = value, topDownArea = null, detail3dArea = topDownArea) {
     bounds = value;
     tourBounds = tourArea;
     topDownBounds = topDownArea;
