@@ -1362,12 +1362,8 @@ function selectMemo(memo) {
 
   hoverSuppressedMemo = null;
   activeMemo = memo;
-  returnToDefaultViewOnPlay = true;
-  stopPlayback();
-  const seconds = Math.round((memo.time - timelineStart) / 1000);
-  updateTimeline(THREE.MathUtils.clamp(seconds, 0, Number(timeSlider.max)));
+  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
   revealSelectedMemoCard();
-  focusCameraOnMemo(memo);
 }
 
 function revealSelectedMemoCard() {
@@ -1383,21 +1379,13 @@ function deselectMemo(memo) {
   activeMemo = null;
   hoveredMemo = null;
   hoverSuppressedMemo = memo;
-  returnToDefaultViewOnPlay = false;
-  stopPlayback();
-  updateTimeline(Number(timeSlider.value));
-  if (viewMode === "3d") {
-    memoTopDownView.deactivate();
-    cameraMode = "free";
-    syncCameraModeUi();
-    setPerspectiveView();
-  }
+  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
 }
 
 function setHoveredMemo(memo) {
   if (hoveredMemo === memo || (memo && hoverSuppressedMemo === memo)) return;
   hoveredMemo = memo;
-  updateTimeline(Number(timeSlider.value));
+  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
 }
 
 function clearHoverSuppression(memo) {
