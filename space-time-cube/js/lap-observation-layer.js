@@ -87,7 +87,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(bandVertices(first.location.section, levels), 3));
       const mesh = new THREE.Mesh(geometry, material(first.color));
       mesh.userData.levels = run;
-      mesh.userData.profile = { section: first.location.section, levels, color: first.color };
+      mesh.userData.profile = { section: first.location.section, levels };
       group.add(mesh);
     }
     for (const record of records) {
@@ -115,23 +115,40 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       }
       const level = levels?.find(({ records }) => records.some((record) => record.memo === selectedMemo));
       if (!level) continue;
-      const center = lapHeight(level.lap);
       const profileLevels = profile.levels;
-      const bottom = Math.max(profileLevels[0].y, center - margin / .15 / 2);
-      const top = Math.min(profileLevels.at(-1).y, center + margin / .15 / 2);
-      const at = (y) => {
-        const i = profileLevels.findIndex((point) => point.y >= y);
-        const b = profileLevels[i];
+      const y = recordHeight(selectedMemo, profile);
+      const firstY = profileLevels[0].y;
+      const lastY = profileLevels.at(-1).y;
+      const height = Math.min(margin * 2, (lastY - firstY) / 2);
+      const bottom = THREE.MathUtils.clamp(y - height / 2, firstY, lastY - height);
+      const top = bottom + height;
+      const at = (sampleY) => {
+        const i = profileLevels.findIndex((point) => point.y >= sampleY);
+        const b = profileLevels[i] ?? profileLevels.at(-1);
         const a = i > 0 ? profileLevels[i - 1] : b;
-        return { y, width: a === b ? b.width : THREE.MathUtils.lerp(a.width, b.width, (y - a.y) / (b.y - a.y)) };
+        return {
+          y: sampleY,
+          width: a === b ? b.width : THREE.MathUtils.lerp(a.width, b.width, (sampleY - a.y) / (b.y - a.y)),
+        };
       };
       const slice = [at(bottom), ...profileLevels.filter(({ y }) => y > bottom && y < top), at(top)];
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(bandVertices(profile.section, slice), 3));
-      selectionMaterial.color.set(profile.color);
-      selection.add(new THREE.Mesh(geometry, selectionMaterial));
+      const patch = new THREE.Mesh(geometry, selectionPatchMaterial);
+      patch.renderOrder = 100;
+      selection.add(patch);
       return;
     }
+  }
+
+  const selectionPatchMaterial = new THREE.MeshBasicMaterial({
+    color: "#fff3aa", depthWrite: false, transparent: true, opacity: .76,
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+
+  function recordHeight(memo, profile) {
+    const { levels } = profile;
+    return THREE.MathUtils.clamp(heightForTime(memo.time), levels[0].y, levels.at(-1).y);
   }
 
   function setSelected(memo) {
@@ -176,9 +193,13 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     const hit = raycaster.intersectObjects(group.children, false)[0];
     if (!hit) return null;
     if (hit.object.userData.memo) return hit.object.userData.memo;
-    const nearest = hit.object.userData.levels.reduce((best, level) =>
-      Math.abs(lapHeight(level.lap) - hit.point.y) < Math.abs(lapHeight(best.lap) - hit.point.y) ? level : best);
-    return nearest.records.find(({ memo }) => memo === selectedMemo)?.memo ?? nearest.records[0].memo;
+    const { levels, profile } = hit.object.userData;
+    const ranked = levels.flatMap(({ records }) => records.map(({ memo }) => ({
+      memo, distance: Math.abs(recordHeight(memo, profile) - hit.point.y),
+    }))).sort((a, b) => a.distance - b.distance);
+    const closest = ranked.filter(({ distance }) => distance - ranked[0].distance < 1e-6);
+    return closest.length === 1 ? closest[0].memo :
+      closest.find(({ memo }) => memo === selectedMemo)?.memo ?? null;
   }
 
   return { setVisible(visible) { group.visible = visible; arrivals.clear(); drawSelection(); }, setSelected, update, animate, pick };

@@ -39,7 +39,7 @@ import { createStationFlowView } from "../movement-visualization/station-flow-vi
 import { createViewToggle } from "./view-mode.js";
 import { formatTime } from "../shared/formatters.js";
 import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
-import { createLapObservationLayer } from "../lap-observation-layer.js?v=selection2";
+import { createLapObservationLayer } from "../lap-observation-layer.js?v=selection-patch1";
 import { createLapRouteTrail } from "../lap-route-trail.js?v=2";
 import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
