@@ -1,6 +1,6 @@
 /** ファイル概要: TR-02の通り道を3Dデッキ上の細かなドットで示す。 */
 import * as THREE from "three";
-import { deckRouteDots } from "./deckRouteDots.js?v=20261202-dot-flow1";
+import { DECK_DOT_LIFT, DECK_DOT_PITCH, deckDotSize, deckRouteDots } from "./deckRouteDots.js?v=20261206-shared-dots";
 import { buildDeckRouteNetwork, prepareDeckRoutePaths, sampleDeckSegment,
   DECK_ROUTE_STATION } from "./deckRouteNetwork.js?v=20261202-dot-flow1";
 import { readPeopleAreas } from "./peopleRegionGeometry.js";
@@ -63,9 +63,8 @@ export function createDeckRouteLayer(view, model) {
   const layer = new THREE.Group();
   layer.name = "terrace-tr02-deck-route";
   layer.renderOrder = -1;
-  const lift = scale * 0.025;
-  const pitch = scale * 0.126;
-  const maxDotSize = scale * 0.112 * 0.96;
+  const lift = scale * DECK_DOT_LIFT;
+  const pitch = scale * DECK_DOT_PITCH;
   const centerHalfWidth = pitch * 2;
   const dots = deckRouteDots(paths, pitch, centerHalfWidth, pitch * 1.05, DECK_ROUTE_STATION);
   if (dots.length) {
@@ -102,7 +101,7 @@ export function createDeckRouteLayer(view, model) {
     const tint = new THREE.Color();
     const markers = new THREE.InstancedMesh(pixel, markerMaterial, dots.length);
     dots.forEach(({ x, y, z, grain }, i) => {
-      const size = maxDotSize * (0.90 + grain * 0.10);
+      const size = deckDotSize(scale, grain);
       markers.setMatrixAt(i, transform.makeScale(size, 1, size).setPosition(x, y + lift, z));
       markers.setColorAt(i, tint.setHSL(0.13, 0.08 + grain * 0.2, 0.32 + grain * 0.09, THREE.SRGBColorSpace));
     });

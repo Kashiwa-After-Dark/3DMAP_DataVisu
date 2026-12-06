@@ -99,7 +99,7 @@ const OBJECT_FRAGMENT = `
     #include <colorspace_fragment>
   }`;
 
-export function createActivityMeshLayer(view, model, project = null, onLegendChange = () => {}) {
+export function createActivityMeshLayer(view, model, project = null) {
   const areas = readPeopleAreas(model.regionSources);
   const bounds = new THREE.Box3();
   for (const mesh of model.focusMeshes) bounds.union(new THREE.Box3().setFromObject(mesh));
@@ -212,6 +212,7 @@ export function createActivityMeshLayer(view, model, project = null, onLegendCha
         .filter(({ tag }) => tag !== null);
       tagEntries = new Map(legend.map((entry) => [entry.tag, entry]));
       palette = new Map(legend.map(({ tag, color }) => [tag, new THREE.Color(color)]));
+      return legend;
     },
     update(records) {
       const { exact, approximate, exactRecords, approximateRecords } = aggregateMesh(records, grid, areas, floorAt, project);
@@ -230,11 +231,9 @@ export function createActivityMeshLayer(view, model, project = null, onLegendCha
       }
       drawn = true;
       pixels.fill(0);
-      const visibleTags = new Set();
       for (const [index, { tag, source, sourceCell }] of mosaic) {
         const color = palette.get(tag);
         if (!color) continue;
-        if (onDeck[index]) visibleTags.add(tag);
         pixels.set([color.r * 255, color.g * 255, color.b * 255, source === "code" ? 172 : 235], index * 4);
         const evidence = exactRecords.get(sourceCell) ?? approximateRecords.get(sourceCell) ?? [];
         details.set(index, { source, records: evidence });
@@ -242,7 +241,6 @@ export function createActivityMeshLayer(view, model, project = null, onLegendCha
       ({ ids, groups } = buildMeshInspectionGroups(grid.width, grid.height, details, onDeck));
       for (let index = 0; index < ids.length; index++) groupPixels.set([ids[index] % 256, ids[index] >> 8, 0, 255], index * 4);
       groupTexture.needsUpdate = true;
-      onLegendChange([...tagEntries.values()].filter(({ tag }) => visibleTags.has(tag)));
       texture.needsUpdate = true;
       view.invalidate();
     },

@@ -1,8 +1,20 @@
 /** Tests deduplication of observations in the dense Sankey display. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupSankeyActionPhrases, groupSankeyTransitions, packSankeyActions,
+import { groupSankeyActionPhrases, groupSankeyCallouts, groupSankeyTransitions, packSankeyActions, packSankeyFeelings,
   sankeyBundleGaps, sankeyLinkForm, sankeyRecordLineOffsets, sankeyRecordMark } from "../js/terraceSankey.js";
+
+test("crowded upper callouts use the lower half on the same side of the ring", () => {
+  const labels = [{ side: -1, y: 45 }, { side: 1, y: 70 }, { side: -1, y: 12 }, { side: -1, y: 32 }];
+  assert.deepEqual(groupSankeyCallouts(labels).map(({ entries }) => entries.map(({ y }) => y)),
+    [[12], [32, 45], [], [70]]);
+});
+
+test("balanced and single callouts stay on their original halves", () => {
+  const labels = [{ side: -1, y: 20 }, { side: -1, y: 30 }, { side: -1, y: 70 }, { side: 1, y: 15 }];
+  assert.deepEqual(groupSankeyCallouts(labels).map(({ entries }) => entries.map(({ y }) => y)),
+    [[20, 30], [70], [15], []]);
+});
 
 test("flows switch at 5 and 10 records regardless of the endpoint totals", () => {
   assert.equal(sankeyLinkForm(4, 8, 9), "line");
@@ -38,6 +50,15 @@ test("action nodes are packed evenly with extra space only at lane boundaries", 
   const end = (node) => node.y1 + shifts.get(node.id);
   const gaps = nodes.slice(1).map((n, i) => n.y0 + shifts.get(n.id) - end(nodes[i]));
   assert.deepEqual(gaps, [12, 4, 12]);
+});
+
+test("the feeling column separates positive, middle and negative bands without splitting the middle", () => {
+  const nodes = ["positive", "positive", "ambivalent", "unknown", "neutral", "negative"]
+    .map((displayGroup, id) => ({ id, displayGroup, y0: 20 * id, y1: 20 * id + 10 }));
+  const shifts = packSankeyFeelings(nodes, 6, 16);
+  const gaps = nodes.slice(1).map((node, index) =>
+    node.y0 + shifts.get(node.id) - (nodes[index].y1 + shifts.get(nodes[index].id)));
+  assert.deepEqual(gaps, [6, 22, 6, 6, 22]);
 });
 
 test("action bands count identical phrases across groups without absorbing singletons in the same tag", () => {

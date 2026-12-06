@@ -1,4 +1,13 @@
 /** ファイル概要: TR-02のルート帯を縦横のドット格子で塗る。 */
+export const DECK_DOT_PITCH = 0.126;
+export const DECK_DOT_LIFT = 0.025;
+export const deckDotSize = (scale, grain) => scale * 0.112 * 0.96 * (0.90 + grain * 0.10);
+
+export function deckDotGrain(col, row) {
+  const seed = Math.imul(col + 1, 0x9e3779b1) ^ Math.imul(row + 17, 0x85ebca6b);
+  return (Math.imul(seed ^ (seed >>> 15), 0xc2b2ae35) >>> 0) / 4294967296;
+}
+
 export function deckRouteDots(paths, pitch, straightHalfWidth, curveHalfWidth = straightHalfWidth, destination) {
   if (!(pitch > 0 && straightHalfWidth > 0 && curveHalfWidth > 0)) return [];
   const cells = new Map();
@@ -29,12 +38,10 @@ export function deckRouteDots(paths, pitch, straightHalfWidth, curveHalfWidth = 
         if (distance > limit + 1e-12) continue;
         const key = `${col}:${row}`;
         if (distance >= (cells.get(key)?.distance ?? Infinity)) continue;
-        const seed = Math.imul(col + 1, 0x9e3779b1) ^ Math.imul(row + 17, 0x85ebca6b);
-        const hash = Math.imul(seed ^ (seed >>> 15), 0xc2b2ae35) >>> 0;
         const progress = across + length * t;
         const remaining = forward ? total - progress + end : progress + start;
         const flow = 0 - remaining;
-        cells.set(key, { distance, dot: { x, y: a.y + (b.y - a.y) * t, z, grain: hash / 4294967296, flow } });
+        cells.set(key, { distance, dot: { x, y: a.y + (b.y - a.y) * t, z, grain: deckDotGrain(col, row), flow } });
       }
       across += length;
     }

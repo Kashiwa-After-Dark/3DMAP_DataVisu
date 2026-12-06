@@ -39,10 +39,10 @@ export function sankeyBundleGaps(x0, y0, x1, y1, start, end, count, joinAt) {
   }).join("");
 }
 
-export function packSankeyActions(nodes, padding, laneGap = 8) {
+function packSankeyGroups(nodes, padding, groupGap, getGroup) {
   const height = (node) => node.y1 - node.y0;
   const gapAfter = (index) => index + 1 === nodes.length ? 0
-    : padding + (nodes[index].lane !== nodes[index + 1].lane ? laneGap : 0);
+    : padding + (getGroup(nodes[index]) !== getGroup(nodes[index + 1]) ? groupGap : 0);
   const total = nodes.reduce((sum, node, i) => sum + height(node) + gapAfter(i), 0);
   let cursor = 331 - total / 2;
   return new Map(nodes.map((node, i) => {
@@ -50,6 +50,31 @@ export function packSankeyActions(nodes, padding, laneGap = 8) {
     cursor += height(node) + gapAfter(i);
     return [node.id, offset];
   }));
+}
+
+export function packSankeyActions(nodes, padding, laneGap = 8) {
+  return packSankeyGroups(nodes, padding, laneGap, (node) => node.lane);
+}
+
+export function packSankeyFeelings(nodes, padding, groupGap) {
+  return packSankeyGroups(nodes, padding, groupGap, ({ displayGroup }) =>
+    displayGroup === "positive" || displayGroup === "negative" ? displayGroup : "middle");
+}
+
+export function groupSankeyCallouts(labels) {
+  const groups = [];
+  for (const [sign, side] of [[-1, "left"], [1, "right"]]) {
+    const ordered = labels.filter((label) => label.side === sign).sort((a, b) => a.y - b.y);
+    const upper = ordered.filter(({ y }) => y < 50);
+    const lower = ordered.filter(({ y }) => y >= 50);
+    const extra = upper.length - lower.length;
+    // Move the slices closest to the side of the ring, where the line can lead down.
+    const moved = extra < 2 ? 0 : Math.min(upper.length - 1, Math.ceil(extra / 2));
+    const split = upper.length - moved;
+    groups.push({ half: "upper", side, entries: upper.slice(0, split) });
+    groups.push({ half: "lower", side, entries: [...upper.slice(split), ...lower] });
+  }
+  return groups;
 }
 
 function svgNode(name, attrs = {}, label) {
@@ -129,24 +154,29 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
     const max = 619 - Math.max(...tier.map((node) => node.y1));
     tierOffset.set(key, Math.min(max, Math.max(min, delta)));
   };
-  const feelingTier = nodes.filter((node) => node.stage === 3 && Number.isFinite(node.y0));
+  const feelingTier = nodes.filter((node) => node.stage === 3 && Number.isFinite(node.y0)).sort(nodeOrder);
+  const actionTier = nodes.filter((node) => node.stage === 1 && Number.isFinite(node.y0)).sort(nodeOrder);
+  const innerGap = padding * 0.55, extraGap = padding - innerGap + 16;
+  const actionOffsets = packSankeyActions(actionTier, innerGap, extraGap);
+  const feelingOffsets = packSankeyFeelings(feelingTier, innerGap, extraGap);
   const centralFeelings = feelingTier.filter((node) => node.displayGroup === "ambivalent");
   const middle = centralFeelings.length ? centralFeelings
     : feelingTier.filter((node) => ["neutral", "unknown"].includes(node.displayGroup));
-  const extents = (tier) => [Math.min(...tier.map((node) => node.y0)), Math.max(...tier.map((node) => node.y1))];
-  const center = middle.length ? extents(middle).reduce((a, b) => a + b) / 2 : 331;
-  const [feelingTop, feelingBottom] = extents(feelingTier);
-  const yScale = Math.min(1, 270 / Math.max(1, center - feelingTop, feelingBottom - center));
+  const extents = (tier, offsets) => [
+    Math.min(...tier.map((node) => node.y0 + offsets.get(node.id))),
+    Math.max(...tier.map((node) => node.y1 + offsets.get(node.id))),
+  ];
+  const center = middle.length ? extents(middle, feelingOffsets).reduce((a, b) => a + b) / 2 : 331;
+  const [feelingTop, feelingBottom] = extents(feelingTier, feelingOffsets);
+  const [actionTop, actionBottom] = extents(actionTier, actionOffsets);
+  const yScale = Math.min(1, 270 / Math.max(1, center - feelingTop, feelingBottom - center, 331 - actionTop, actionBottom - 331));
   const peopleTier = nodes.filter((node) => node.stage === 0 && Number.isFinite(node.y0));
   centerTier("who", peopleTier, peopleTier.filter((node) => node.group));
   const steps = [...new Set(peopleTier.map((node) => node.personStep))].sort((a, b) => a - b);
   const stepCenter = steps.includes(2) ? steps.indexOf(2) : (steps.length - 1) / 2;
-  const actions = nodes.filter((node) => node.stage === 1 && Number.isFinite(node.y0)).sort(nodeOrder);
-  const actionOffsets = packSankeyActions(actions, padding);
   const atY = (node, y) => {
     if (node.stage === 3) {
-      const gap = node.displayGroup === "positive" ? -7 : node.displayGroup === "negative" ? 7 : 0;
-      return 331 + (y - center) * yScale + gap;
+      return 331 + (y + (feelingOffsets.get(node.id) ?? 0) - center) * yScale;
     }
     const shift = node.stage === 0 ? (tierOffset.get("who") ?? 0) + (steps.indexOf(node.personStep) - stepCenter) * 7
       : node.stage === 1 ? actionOffsets.get(node.id) ?? 0 : 0;
@@ -447,14 +477,6 @@ function createSankeyDetails(root) {
     figure.className = "sankey-share-figure";
     const pie = svgNode("svg", { class: "sankey-share-pie", viewBox: "0 0 100 100", "aria-hidden": "true" });
     const leaders = svgNode("svg", { class: "sankey-share-leaders", "aria-hidden": "true" });
-    const lists = new Map();
-    for (const half of ["upper", "lower"]) {
-      for (const side of ["left", "right"]) {
-        const list = document.createElement("ul");
-        list.className = `sankey-share-${half} sankey-share-${side}`;
-        lists.set(`${half}-${side}`, { list, labels: [] });
-      }
-    }
 
     const turn = Math.PI * 2;
     const point = (fraction, radius) => {
@@ -506,18 +528,17 @@ function createSankeyDetails(root) {
       return [{ row, x, y, side: x < 50 ? -1 : 1 }];
     });
     group.append(figure);
-    labels.sort((a, b) => a.y - b.y);
-    for (const label of labels) {
-      const half = label.y < 50 ? "upper" : "lower";
-      const side = label.side < 0 ? "left" : "right";
-      lists.get(`${half}-${side}`).labels.push(label);
-    }
-    for (const [key, { list, labels: entries }] of lists) {
+    const redirected = new Set();
+    for (const { half, side, entries } of groupSankeyCallouts(labels)) {
       if (!entries.length) continue;
-      // Reserve space from the midline so every leader slopes away from the center.
-      const upper = key.startsWith("upper");
+      const list = document.createElement("ul");
+      list.className = `sankey-share-${half} sankey-share-${side}`;
+      const upper = half === "upper";
       const outward = upper ? [...entries].reverse() : entries;
-      const inset = outward.map(({ y }, i) => `calc(var(--sankey-pie-size) * ${Math.abs(y - 50) / 100} - var(--sankey-label-step) * ${i})`);
+      const inset = outward.map(({ row, y }, i) => {
+        if (!upper && y < 50) redirected.add(row);
+        return `calc(var(--sankey-pie-size) * ${Math.max(0, (upper ? 50 - y : y - 50)) / 100} - var(--sankey-label-step) * ${i})`;
+      });
       list.style.setProperty("--callout-inset", `max(3px, ${inset.join(", ")})`);
       list.append(...entries.map(({ row }) => row));
       figure.append(list);
@@ -535,7 +556,8 @@ function createSankeyDetails(root) {
         const y0 = disc.top - box.top + y / 100 * disc.height;
         const x1 = (side < 0 ? rect.right : rect.left) - box.left - side * 4 * scale;
         const y1 = rect.top - box.top + rect.height / 2;
-        const bend = (x0 + x1) / 2;
+        const edge = (side < 0 ? disc.left : disc.right) - box.left;
+        const bend = redirected.has(row) ? edge + side * 2 * scale : (x0 + x1) / 2;
         return svgNode("path", {
           d: `M${x0} ${y0} L${bend} ${y1} H${x1}`,
         });

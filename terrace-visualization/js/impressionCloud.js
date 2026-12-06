@@ -73,6 +73,7 @@ export function createImpressionCloud(view, model, canvas, controls) {
   const textures = new Map();
   const fallbackTextures = new Map();
   let sprites = [], lastFrame = 0, revision = 0;
+  let opacity = 0;
   const projected = new THREE.Vector3(), edge = new THREE.Vector3();
   view.onBeforeRender((camera) => {
     if (!layer.visible || !sprites.length) return;
@@ -121,7 +122,12 @@ export function createImpressionCloud(view, model, canvas, controls) {
   });
   return {
     getAnchor(code) { return anchors.get(code)?.clone(); },
-    setVisible(visible) { layer.visible = visible; view.invalidate(); },
+    placeCodes: [...anchors.keys()].sort(),
+    setOpacity(value) {
+      opacity = value;
+      layer.visible = opacity > 0;
+      for (const { sprite } of sprites) sprite.material.opacity = opacity;
+    },
     async update(records) {
       const current = ++revision;
       for (const { sprite } of sprites) sprite.material.dispose();
@@ -158,7 +164,7 @@ export function createImpressionCloud(view, model, canvas, controls) {
           const label = shortenLabel(text);
           if (!cache.has(label)) cache.set(label, labelTexture(label));
           const { texture, aspect } = cache.get(label);
-          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color, transparent: true, depthWrite: false,
+          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color, opacity, transparent: true, depthWrite: false,
             depthTest: false, toneMapped: false, fog: false }));
           sprite.frustumCulled = false;
           sprite.renderOrder = 15;
