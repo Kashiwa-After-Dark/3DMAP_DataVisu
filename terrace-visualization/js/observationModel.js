@@ -68,6 +68,7 @@ export function selectTerraceObservations(memos, date, matchesSource = () => tru
           && typeof category.label === "string" && category.label).map(({ id, label }) => ({ id, label }))
         : [],
       impression: record.impression || "",
+      translations: record.translations?.en ?? null,
       emotionAnalysis: record.emotionAnalysis ?? null,
       observedEmotionAnalysis: record.observedEmotionAnalysis ?? null,
       desc: record.desc || "",
@@ -79,6 +80,9 @@ export function selectTerraceObservations(memos, date, matchesSource = () => tru
       direction: record.direction ?? null,
       motion: record.motion ?? null,
       groupType: record.groupType || "",
+      personAttributeTags: record.recordType !== "objects" && Array.isArray(record.personAttributeTags)
+        ? [...new Set(record.personAttributeTags.filter((tag) => typeof tag === "string" && tag.trim()).map((tag) => tag.trim()))]
+        : [],
       personTags: record.recordType !== "objects" && Array.isArray(record.personTags)
         ? [...new Set(record.personTags.filter((tag) => typeof tag === "string" && tag.trim()))]
         : [],

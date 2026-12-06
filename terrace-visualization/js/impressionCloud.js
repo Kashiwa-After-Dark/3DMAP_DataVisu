@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { readPeopleAreas } from "./peopleRegionGeometry.js";
 import { IMPRESSION_COLORS, summarizePlaceImpressions } from "./impressionCloudModel.js?v=20261126-calm-flow1";
+import { isEnglish, recordText } from "./terraceLanguage.js?v=20261202-language1";
 
 const WEB_FONT = '64px "DotGothic16"';
 const FONT = `${WEB_FONT}, "Yu Gothic UI", Meiryo, sans-serif`;
@@ -131,6 +132,20 @@ export function createImpressionCloud(view, model, canvas, controls) {
       view.invalidate();
       const groups = summarizePlaceImpressions(records, anchors);
       if (!groups.size) return;
+      if (isEnglish()) {
+        const english = new Map();
+        for (const record of records) {
+          const original = record.impression;
+          const translated = recordText(record, 3, original);
+          if (!translated || translated === original) continue;
+          for (const code of record.placeCodes) {
+            english.set(JSON.stringify([code, original.trim().replace(/[。！？]+$/u, "")]), translated);
+          }
+        }
+        for (const [code, words] of groups) for (const word of words) {
+          word.text = english.get(JSON.stringify([code, word.text])) ?? word.text;
+        }
+      }
       // Canvas needs the relevant Japanese font subsets before it rasterizes the labels.
       const loaded = await loadImpressionFont(groups);
       if (current !== revision) return;

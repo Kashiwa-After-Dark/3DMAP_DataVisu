@@ -8,10 +8,10 @@ const size = { x: 14.51, y: 0.6, z: 6.75 };
 test("start looks down at the foreground deck from close to straight on", () => {
   const pose = initial3dView(center, size, 16 / 9);
   const elevation = Math.atan2(pose.offset.y, Math.hypot(pose.offset.x, pose.offset.z)) * 180 / Math.PI;
+  const azimuth = Math.atan2(pose.offset.x, pose.offset.z) * 180 / Math.PI;
   assert.ok(elevation > 39 && elevation < 45);
-  assert.ok(pose.offset.x > 0);
+  assert.ok(Math.abs(azimuth - 1.14) < 0.01);
   assert.ok(pose.target.x > center.x);
-  assert.ok(Math.abs(pose.offset.x / pose.offset.z) < 0.06);
   assert.ok(Math.hypot(...Object.values(pose.offset)) <= size.x * 0.601);
   assert.ok(pose.target.y > center.y);
 });

@@ -1,18 +1,19 @@
 /** ファイル概要: テラス模型、時間帯別の人型、2D行動メッシュとサンキー図を起動する。 */
-import { createTerraceView } from "./mapView.js?v=20261129-night1";
+import { createTerraceView } from "./mapView.js?v=20261203-place-zoom1";
 import { loadTerraceModel } from "./model.js?v=20261202-clear-route1";
 import { bindModelViewSwitch } from "./modelViewSwitch.js?v=20261126-guide1";
 import { createPeopleDemo } from "./peopleDemo.js?v=20261129-prewarm1";
 import { createFigureFactory } from "./peopleFigure.js?v=20261129-prewarm1";
 import { createDeckRouteLayer } from "./deckRouteLayer.js?v=20261202-grain-flow1";
-import { bindPeoplePeriodControls } from "./peoplePeriodControls.js?v=20261201-dial-label1";
-import { createImpressionCloud, prewarmImpressionFont } from "./impressionCloud.js?v=20261129-prewarm1";
-import { loadTerraceObservations } from "./observationData.js?v=20261201-sankey-scope1";
+import { bindPeoplePeriodControls } from "./peoplePeriodControls.js?v=20261203-place-comparison1";
+import { createImpressionCloud, prewarmImpressionFont } from "./impressionCloud.js?v=20261202-language1";
+import { loadTerraceObservations } from "./observationData.js?v=20261203-place-comparison1";
 import { buildPlaceCatalog } from "./placeSummaryModel.js";
-import { createTerraceSankey } from "./terraceSankey.js?v=20261201-sankey-overview-scope1";
-import { bindTerraceGuide } from "./terraceGuide.js?v=20261129-guide-research1";
-import { buildTerraceGuide } from "./terraceGuideModel.js?v=20261129-guide-research1";
+import { createTerraceSankey } from "./terraceSankey.js?v=20261206-sankey-no-lane-headings";
+import { bindTerraceGuide } from "./terraceGuide.js?v=20261204-slide-stage";
+import { buildTerraceGuide } from "./terraceGuideModel.js?v=20261204-slide1";
 import { createLoadingProgress } from "./loadingProgress.js?v=20261128-load-progress1";
+import { bindTerraceLanguage, ui } from "./terraceLanguage.js?v=20261202-language1";
 
 const loading = document.querySelector("#load-state");
 const message = document.querySelector("#load-message");
@@ -85,13 +86,23 @@ try {
   let periodControls = null;
   let overhead = null, overheadReady = null, modeRevision = 0;
   let deckRoute = null;
-  let walkthrough, modeReady;
+  let walkthrough, modeReady, comparisonSelection;
+  bindTerraceLanguage(() => {
+    walkthrough?.refreshLanguage();
+    const selection = comparisonSelection;
+    Promise.resolve(periodControls?.refreshLanguage()).then(() => {
+      if (selection && selection === comparisonSelection && app.dataset.mapView === "sankey" && sankey.hasSelection() === false) {
+        sankey.highlightComparison(selection);
+      } else walkthrough?.refreshHighlight();
+    });
+    view.invalidate();
+  });
   const view = createTerraceView(canvas, (mode) => {
     overhead?.appearance.setVisible(mode === "2d");
     if (deckRoute) deckRoute.visible = mode === "3d";
     app.dataset.mapView = mode;
     modeReady = periodControls?.setMode(mode);
-  }, { zoomLocked: true, returnAngle: true, night: true });
+  }, { zoomLocked: true, returnAngle: true, night: true, fixed2d: true });
   const figures = createFigureFactory(() => view.invalidate());
   figures.preload();
   await showStage("download");
@@ -105,15 +116,19 @@ try {
   deckRoute = createDeckRouteLayer(view, model);
   deckRoute.visible = startIn3d;
   const people = createPeopleDemo({ view, model, factory: figures });
-  const impressionCloud = createImpressionCloud(view, model, canvas, [toolbar, document.querySelector(".people-period-control")]);
+  const impressionCloud = createImpressionCloud(view, model, canvas, [
+    ...toolbar.querySelectorAll("nav"), document.querySelector(".people-period-control"), document.querySelector("#terrace-guide-toggle"),
+  ]);
   const sankey = createTerraceSankey(document.querySelector("#terrace-sankey"));
   if (recordsStage.dataset.status !== "done") await showStage("records", recordsStage.dataset.detail);
   const { records, catalog, surveyRecords } = await recordsReady;
   await showStage("details", "人物の歩行経路と配置を準備中");
 
   function prepareOverhead() {
-    overheadReady ??= import("./terrace2dView.js?v=20261128-parallel1").then(({ createTerrace2dView }) => {
-      overhead = createTerrace2dView(view, model, canvas, records);
+    overheadReady ??= import("./terrace2dView.js?v=20261204-slide1").then(({ createTerrace2dView }) => {
+      overhead = createTerrace2dView(view, model, canvas, records, {
+        catalog, onTrace: traceComparison,
+      });
     }).catch((error) => { overheadReady = null; throw error; });
     return overheadReady;
   }
@@ -121,7 +136,7 @@ try {
     const revision = ++modeRevision;
     prepareStatus.hidden = true;
     if (mode === "2d" && !overhead) {
-      prepareStatus.textContent = "2D地図を準備中";
+      prepareStatus.textContent = ui("2D地図を準備中", "Preparing the 2D map");
       prepareStatus.hidden = false;
       try {
         await Promise.all([afterPaint(), prepareOverhead()]);
@@ -129,7 +144,7 @@ try {
         if (revision !== modeRevision) return false;
         console.error("Terrace 2D preparation failed", error);
         await selectMode(app.dataset.mapView);
-        prepareStatus.textContent = "2D地図を準備できませんでした。もう一度お試しください。";
+        prepareStatus.textContent = ui("2D地図を準備できませんでした。もう一度お試しください。", "Could not prepare the 2D map. Please try again.");
         prepareStatus.hidden = false;
         return false;
       }
@@ -141,10 +156,23 @@ try {
       app.dataset.mapView = mode;
       return periodControls.setMode(mode);
     }
+    comparisonSelection = null;
     view.setMode(mode);
     prepareStatus.hidden = true;
     return modeReady;
-  }, () => walkthrough?.close());
+  }, stopGuidedSelection);
+  function stopGuidedSelection() {
+    comparisonSelection = null;
+    walkthrough?.close();
+  }
+  async function traceComparison(selection) {
+    stopGuidedSelection();
+    comparisonSelection = { ...selection, onClose: () => { comparisonSelection = null; } };
+    const current = comparisonSelection;
+    periodControls.setSankeyScope({ period: selection.period ?? undefined, allTime: selection.period === null }, false);
+    await selectMode("sankey");
+    if (current === comparisonSelection && app.dataset.mapView === "sankey") sankey.highlightComparison(current);
+  }
   periodControls = bindPeoplePeriodControls({
     people,
     impressionCloud,
@@ -154,14 +182,14 @@ try {
     catalog,
     surveyRecords,
     onDetailsProgress: updateProgress,
-    onManualChange: () => walkthrough?.close(),
+    onManualChange: stopGuidedSelection,
   });
   if (!startIn3d) await selectMode("2d");
   else await periodControls.setMode("3d", true);
   await showProgress(0.94, "初回表示の素材を準備済み・解説を準備中");
-  const guide = buildTerraceGuide(records, catalog);
+  const guide = buildTerraceGuide(records, catalog, surveyRecords);
   walkthrough = bindTerraceGuide({ guide, app, view, canvas, getAnchor: impressionCloud.getAnchor,
-    sankey, periods: periodControls, selectMode });
+    sankey, periods: periodControls, selectMode, getComparison: () => overhead?.comparison });
   await showStage("draw", "表示内容を準備済み・最初の描画を待機中");
   await new Promise((resolve) => {
     const unsubscribe = view.onRender(() => { unsubscribe(); resolve(); });

@@ -173,17 +173,30 @@ export function createActivityMeshLayer(view, model, project = null, onLegendCha
       if (t === 1) fadeStarted = null;
       return true;
     },
-    hitAt(clientX, clientY, rect) {
+    hitAt(clientX, clientY, rect, point) {
       if (!layer.visible || !rect.width || !rect.height) return null;
       ndc.set((clientX - rect.left) / rect.width * 2 - 1, 1 - (clientY - rect.top) / rect.height * 2);
       const camera = view.getCamera();
       camera.updateMatrixWorld();
       pickRay.setFromCamera(ndc, camera);
       const hit = pickRay.intersectObjects(model.focusMeshes, false)[0];
+      if (hit) point?.copy(hit.point);
       return hit ? ids?.[grid.cellAt(hit.point.x, hit.point.z)] || null : null;
     },
     hover(id) { showGroup(hoverGroup, id); },
     select(id) { showGroup(selectedGroup, id); },
+    groupAt(anchor) { return anchor ? ids?.[grid.cellAt(anchor.x, anchor.z)] || null : null; },
+    anchor(id) {
+      if (!id || !ids) return null;
+      let x = 0, z = 0, count = 0;
+      for (const [index, group] of ids.entries()) {
+        if (group !== id) continue;
+        x += index % grid.width + 0.5;
+        z += Math.floor(index / grid.width) + 0.5;
+        count++;
+      }
+      return count ? { x: grid.origin.x + x / count * grid.step, z: grid.origin.z + z / count * grid.step } : null;
+    },
     detail(id) { return groups?.[id] ?? { source: null, records: [] }; },
     tagEntry(id) { return tagEntries.get(id); },
     createObjectMaterial(color, opacity, tintStrength) {
