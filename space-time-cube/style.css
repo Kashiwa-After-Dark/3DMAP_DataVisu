@@ -3296,7 +3296,7 @@ body.smart-city-trial #scene {
 }
 .system-identity strong {
   color: #edf7fa;
-  font-size: 14px;
+  font-size: 18px;
   line-height: 1;
   letter-spacing: 0.08em;
   transition: color 140ms ease, text-shadow 140ms ease;
@@ -3471,7 +3471,7 @@ body.smart-city-trial #scene {
     display: none;
   }
   .system-identity strong {
-    font-size: 11px;
+    font-size: clamp(11px, 3.4vw, 14px);
   }
 }
 
