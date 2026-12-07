@@ -11,24 +11,74 @@ test("station remains visible below half and hides at half or more", () => {
   assert.equal(hideStationForCoverage(0, 0), false);
   assert.equal(hideStationForCoverage(NaN, 100), false);
 });
-test("model-only startup leaves APIs and functional containers dormant", async () => {
+test("focused model startup adds the period-filtered people demo without opening legacy panels", async () => {
   const js = await readFile(new URL("../js/modelOnly.js", import.meta.url), "utf8");
+  const controls = await readFile(new URL("../js/peoplePeriodControls.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.doesNotMatch(js, /loadTerraceObservations|createPeopleDemo|createStationContext|createStationMonitor|bindToolbar/);
+  assert.match(js, /createPeopleDemo/);
+  assert.doesNotMatch(js, /createPlaceRegionRings/);
+  assert.match(js, /createTerrace2dView/);
+  assert.match(js, /createImpressionCloud/);
+  assert.match(js, /bindPeoplePeriodControls/);
+  assert.match(js, /loadTerraceObservations/);
+  assert.match(controls, /filterTerraceObservations/);
+  assert.match(controls, /impressionCloud\.update\(selected\)/);
+  assert.match(controls, /advancePeriodPlayback/);
+  assert.doesNotMatch(js, /createStationContext|createStationMonitor|bindToolbar/);
   assert.match(js, /stationOcclusion: true/);
   assert.match(html, /class="model-only"/);
   assert.match(html, /data-map-view="3d"/);
   assert.match(html, /data-map-view="2d"/);
-  assert.match(html, /aria-label="サンキー図（準備中）"[^>]*disabled/);
-  assert.match(html, /src="\.\/js\/modelOnly.js/);
+  for (const period of ["0", "1", "2"]) assert.match(html, new RegExp(`data-people-period="${period}"`));
+  const css = await readFile(new URL("../style.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css.match(/\.people-period-control \{[^}]+\}/)[0], /border|background|box-shadow/);
+  assert.match(html, /data-map-view="sankey" aria-label="サンキー図" aria-pressed="false"/);
+  assert.match(js, /createTerraceSankey/);
+  assert.match(html, /import\("\.\/js\/modelOnly\.js/);
 });
 
-test("independent route-history and statistics links precede the view switch", async () => {
+test("startup exposes download and local preparation as distinct stages", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const model = await readFile(new URL("../js/model.js", import.meta.url), "utf8");
+  const startup = await readFile(new URL("../js/modelOnly.js", import.meta.url), "utf8");
+  const controls = await readFile(new URL("../js/peoplePeriodControls.js", import.meta.url), "utf8");
+  assert.deepEqual([...html.matchAll(/data-load-stage="([^"]+)"/g)].map(([, stage]) => stage),
+    ["startup", "download", "decode", "layers", "records", "details", "draw"]);
+  assert.match(html, /<progress id="load-progress" max="100" value="0"/);
+  assert.doesNotMatch(html, /load-weight|全体への配分/);
+  assert.match(model, /loadAsync\(url, onProgress\);\s*await onStage\("decode"\);\s*gltf = await loader\.parseAsync[\s\S]+?await onStage\("layers"\)/);
+  assert.match(controls, /renderPeriod\(true, initial\)/);
+  assert.match(controls, /people\.waitForTextures\(\(done, total\)/);
+  assert.match(startup, /await periodControls\.setMode\("3d", true\);[\s\S]+?view\.onRender\([\s\S]+?loading\.hidden = true/);
+});
+
+test("records start before the model load and the 2D layer is imported only by its preparation path", async () => {
+  const startup = await readFile(new URL("../js/modelOnly.js", import.meta.url), "utf8");
+  assert.match(startup, /const recordsReady = loadTerraceObservations\(reportRecords, \{ includeSurvey: true \}\)[\s\S]+?await loadTerraceModel\([\s\S]+?await recordsReady;/);
+  assert.doesNotMatch(startup, /from "\.\/(?:activityMeshLayer|terraceTopAppearance|terraceInspection|terrace2dView)\.js/);
+  assert.match(startup, /overheadReady \?\?= import\("\.\/terrace2dView\.js/);
+  assert.match(startup, /if \(mode === "2d" && !overhead\) \{[\s\S]+?await Promise.all\(\[afterPaint\(\), prepareOverhead\(\)\]\)/);
+});
+
+test("the initial 3D choice is read from its button, never the app container", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const startup = await readFile(new URL("../js/modelOnly.js", import.meta.url), "utf8");
+  assert.match(html, /<button[^>]*data-map-view="3d"[^>]*aria-pressed="true"/);
+  assert.match(startup, /const startIn3d = toolbar\.querySelector\('button\[data-map-view="3d"\]'\)\.getAttribute\("aria-pressed"\) === "true"/);
+});
+
+test("icon-only time-cube and statistics navigation precedes the view switch", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const switchStart = html.indexOf('<nav class="model-view-switch"');
+  const switchEnd = html.indexOf("</nav>", switchStart) + "</nav>".length;
+  const iconSwitch = html.slice(html.indexOf('<nav class="model-screen-navigation"'), switchEnd);
   assert.match(html, /class="model-mode-tools"/);
   assert.ok(html.indexOf('class="model-screen-navigation"') < html.indexOf('class="model-view-switch"'));
-  assert.match(html, /href="\.\.\/space-time-cube\/" aria-label="ルートヒストリー"/);
+  assert.match(html, /href="\.\.\/space-time-cube\/" aria-label="タイムキューブ" data-tooltip="タイムキューブ">\s*<svg[^>]*aria-hidden="true"[^>]*>\s*<path[^>]*>\s*<polyline/);
+  assert.match(html, /data-map-view="3d" aria-label="3D地図"[^>]*data-tooltip="3D地図"><i/);
+  assert.match(html, /data-map-view="2d" aria-label="上からの2D地図"[^>]*data-tooltip="上からの2D地図"><i/);
+  assert.doesNotMatch(iconSwitch, /<span>[^<]+<\/span>/);
   assert.doesNotMatch(html, /aria-current="page"/);
-  assert.match(html, /href="\.\.\/statistics\/" aria-label="統計"/);
+  assert.match(html, /href="\.\.\/statistics\/" aria-label="統計" data-tooltip="統計"><i/);
   await readFile(new URL("../../statistics/index.html", import.meta.url));
 });

@@ -8,8 +8,8 @@
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=20261117-focus2d1" />
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Kiwi+Maru&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./style.css?v=20261206-guide-language" />
     <script type="importmap">
       {
         "imports": {
@@ -22,18 +22,90 @@
   <body>
     <main id="app" class="model-only">
       <canvas id="map" aria-label="テラス周辺の拡大3Dマップ"></canvas>
-      <div class="model-mode-tools">
+      <div id="terrace-place-labels" hidden></div>
+      <div class="model-mode-tools" hidden>
+      <button id="terrace-reload" class="terrace-identity" type="button" lang="en" aria-label="Reload Deck Visualization" title="Reload">
+        <strong>DECK <wbr>VISUALIZATION</strong>
+        <span>KASHIWA AFTER DARK</span>
+      </button>
       <nav class="model-screen-navigation" aria-label="画面切り替え">
-        <a href="../space-time-cube/" aria-label="ルートヒストリー" title="ルートヒストリー"><i data-view-icon="route"></i><span>ルート履歴</span></a>
-        <a href="../statistics/" aria-label="統計" title="統計"><i data-view-icon="chart-no-axes-combined"></i><span>統計</span></a>
+        <a href="../space-time-cube/" aria-label="タイムキューブ" data-tooltip="タイムキューブ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 2.5 21 7.5V16.5L12 21.5 3 16.5V7.5L12 2.5ZM3 7.5l9 5 9-5M12 18.5v3" />
+            <polyline points="6,15.8 9,13.6 12.8,16.7 18,11.8" />
+          </svg>
+        </a>
+        <a href="../statistics/" aria-label="統計" data-tooltip="統計"><i data-view-icon="chart-no-axes-combined"></i></a>
       </nav>
+      <div class="terrace-guide-tools">
+        <button id="terrace-language-toggle" type="button" role="switch" aria-label="English" aria-checked="false">
+          <span aria-hidden="true">JA</span><span aria-hidden="true">EN</span>
+        </button>
+        <a id="terrace-guide-toggle" href="./web-slides/" aria-label="解説" aria-haspopup="dialog" data-tooltip="解説"><i data-view-icon="book-open" aria-hidden="true"></i></a>
+      </div>
       <nav class="model-view-switch" aria-label="表示切り替え">
         <span class="view-switch-knob" aria-hidden="true"></span>
-        <button type="button" data-map-view="3d" aria-label="3D地図" aria-pressed="true" title="3D地図"><i data-view-icon="box"></i><span>3D</span></button>
-        <button type="button" data-map-view="2d" aria-label="上からの2D地図" aria-pressed="false" title="上からの2D地図"><i data-view-icon="map"></i><span>2D</span></button>
-        <button type="button" aria-label="サンキー図（準備中）" title="サンキー図（準備中）" disabled><i data-view-icon="git-fork"></i><span>Sankey</span></button>
+        <button type="button" data-map-view="3d" aria-label="3D地図" aria-pressed="true" data-tooltip="3D地図"><i data-view-icon="box"></i></button>
+        <button type="button" data-map-view="2d" aria-label="上からの2D地図" aria-pressed="false" data-tooltip="上からの2D地図"><i data-view-icon="map"></i></button>
+        <button type="button" data-map-view="sankey" aria-label="サンキー図" aria-pressed="false" data-tooltip="サンキー図"><i data-view-icon="git-fork"></i></button>
       </nav>
       </div>
+      <section class="people-period-control" aria-label="観察の時間帯" hidden>
+        <div class="deck-timeline">
+          <button type="button" id="people-demo-pause" aria-label="時間帯の自動送りを一時停止" disabled><i data-period-icon="pause"></i></button>
+          <div class="deck-timeline-track" role="group" aria-label="表示する時間帯">
+            <div class="deck-timeline-ticks" aria-hidden="true">
+              <span>18</span><span>20</span><span>22</span><span>24</span>
+            </div>
+            <div class="deck-timeline-periods">
+              <button type="button" data-people-period="0" aria-pressed="true"><span>18–20</span></button>
+              <button type="button" data-people-period="1" aria-pressed="false"><span>20–22</span></button>
+              <button type="button" data-people-period="2" aria-pressed="false"><span>22–24</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="terrace-sankey" aria-label="サンキー図" hidden>
+        <div class="sankey-layout">
+          <div class="sankey-scroll" role="region" aria-label="サンキー図の表示領域">
+            <div class="sankey-mount"><p class="sankey-status">観察データを読み込み中</p></div>
+          </div>
+          <section class="sankey-details" aria-labelledby="sankey-details-title" tabindex="-1" hidden>
+            <header><h2 id="sankey-details-title"></h2></header>
+            <div class="sankey-details-body">
+              <div class="sankey-share-groups"></div>
+            </div>
+          </section>
+        </div>
+        <span class="sankey-tooltip" aria-hidden="true" hidden></span>
+      </section>
+      <footer class="terrace-footer">
+        <div class="terrace-3d-footer">
+          <div class="terrace-3d-controls" role="group" aria-label="3Dマップの表示">
+            <button type="button" data-terrace-layer="places" aria-pressed="true">場所</button>
+            <button type="button" data-terrace-layer="feelings" aria-pressed="false">感情</button>
+          </div>
+          <ul class="terrace-color-key terrace-feeling-legend" aria-label="感情の色凡例"></ul>
+        </div>
+        <ul class="terrace-color-key terrace-activity-legend" aria-label="行動タグの色凡例"></ul>
+        <div class="sankey-controls" role="group" aria-label="サンキー図の表示">
+          <button type="button" id="sankey-all-time" aria-pressed="false">全時間</button>
+          <button type="button" id="sankey-all-data" aria-pressed="false" title="デッキ以外も含めた調査記録を表示">すべてのデータ</button>
+        </div>
+      </footer>
+      <section id="terrace-compare" aria-labelledby="terrace-compare-title" hidden></section>
+      <div id="terrace-place-insights" hidden></div>
+      <svg id="terrace-inspection-link" aria-hidden="true"><line></line><line></line><line></line><line></line><circle r="2.5"></circle></svg>
+      <section id="terrace-inspection" aria-label="観察記録の詳細" hidden>
+        <div class="inspection-heading">
+          <header>
+            <div class="inspection-title-line"><h2></h2><span class="inspection-caption"></span></div>
+            <button type="button" aria-label="観察記録を閉じる" title="観察記録を閉じる" hidden><i data-inspection-icon="x"></i></button>
+          </header>
+          <div class="inspection-tag-list" hidden></div>
+        </div>
+        <ul aria-label="観察記録"></ul>
+      </section>
       <header class="header">
         <a class="brand" href="../space-time-cube/" title="スペースタイムキューブへ戻る">KASHIWA AFTER DARK<span>TERRACE MAP</span></a>
         <button id="data-toggle" class="data-toggle" type="button" aria-label="観察データの表示切替" aria-expanded="true" aria-controls="observations"><i data-lucide="list"></i><span>観察データ</span><b id="data-count">—</b></button>
@@ -77,9 +149,48 @@
         <label class="context-toggle"><input id="show-context" type="checkbox" checked /><span>駅・プラザを表示</span></label>
         <output id="view-status">斜め視点</output>
       </footer>
-      <div class="load-state" id="load-state" role="status"><span class="spinner"></span><p id="load-message">地図を読み込み中</p><button id="retry" type="button" hidden>再読み込み</button></div>
+      <p id="prepare-2d" role="status" hidden></p>
+      <section class="load-state terrace-loading" id="load-state" aria-labelledby="load-title">
+        <div class="terrace-loading-content">
+          <div class="terrace-loading-header">
+            <span class="spinner" aria-hidden="true"></span>
+            <h1 id="load-title">テラスを読み込み中</h1>
+          </div>
+          <p id="load-message" role="status">画面を起動中</p>
+          <div class="terrace-loading-progress">
+            <label for="load-progress">全体の進捗</label>
+            <strong id="load-percent" aria-hidden="true">0%</strong>
+            <progress id="load-progress" max="100" value="0"></progress>
+          </div>
+          <div class="terrace-loading-columns" aria-hidden="true"><span>工程</span><span>進捗</span></div>
+          <ol class="terrace-loading-stages" aria-label="読み込みの工程">
+            <li data-load-stage="startup" aria-current="step"><span>画面の起動</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="download"><span>3D模型のダウンロード</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="decode"><span>模型・テクスチャの展開</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="layers"><span>輪郭線・地図レイヤーの準備</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="records"><span>観察データの取得</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="details"><span>人型イラスト・文字の準備</span><span class="load-stage-percent">0%</span></li>
+            <li data-load-stage="draw"><span>地図の初回描画</span><span class="load-stage-percent">0%</span></li>
+          </ol>
+          <button id="retry" type="button" hidden>再読み込み</button>
+        </div>
+      </section>
       <noscript><p class="noscript">地図を表示するにはJavaScriptを有効にしてください。</p></noscript>
     </main>
-    <script type="module" src="./js/modelOnly.js?v=20261117-focus2d1"></script>
+    <dialog id="terrace-slides" aria-label="テラスの解説">
+      <button id="terrace-slides-close" type="button" aria-label="解説を閉じる" title="解説を閉じる" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+      </button>
+    </dialog>
+    <script type="module">
+      import("./js/modelOnly.js?v=20261206-slide-overlay").catch((error) => {
+        console.error("Terrace startup failed", error);
+        document.querySelector("#load-state").classList.add("is-error");
+        document.querySelector("#load-title").textContent = "テラスを開けませんでした";
+        document.querySelector("#load-message").textContent = "画面の起動に失敗しました。";
+        document.querySelector("#retry").hidden = false;
+      });
+      document.querySelector("#retry").addEventListener("click", () => location.reload());
+    </script>
   </body>
 </html>

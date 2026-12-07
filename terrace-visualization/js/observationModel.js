@@ -32,7 +32,7 @@ export function observationPeriod(time) {
   return hour >= 18 ? Math.min(2, Math.floor((hour - 18) / 2)) : -1;
 }
 
-export function selectTerraceObservations(memos, date, matchesSource = () => true) {
+export function selectTerraceObservations(memos, date, matchesSource = () => true, { includeAllPlaces = false } = {}) {
   const start = Date.parse(`${date}T00:00:00+09:00`);
   const end = start + 86400000;
   let coded = 0;
@@ -44,14 +44,14 @@ export function selectTerraceObservations(memos, date, matchesSource = () => tru
     eligible += 1;
     const codes = getPlaceCodes(record);
     if (codes.length) coded += 1;
-    const placeCodes = codes.filter((code) => code.startsWith("TR"));
-    if (!placeCodes.length) continue;
+    const placeCodes = includeAllPlaces ? codes : codes.filter((code) => code.startsWith("TR"));
+    if (!includeAllPlaces && !placeCodes.length) continue;
     const lat = record.lat == null || record.lat === "" ? null : Number(record.lat);
     const lon = record.lon == null || record.lon === "" ? null : Number(record.lon);
     const hasLocation = lat !== null && lon !== null && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
     records.push({
       id: record.observationId || `terrace-${index}`,
-      placeCode: placeCodes[0],
+      placeCode: placeCodes[0] || "",
       placeCodes,
       placeMeanings: Array.isArray(record.placeMeanings) ? record.placeMeanings.filter((item) => placeCodes.includes(normalizeCode(item.code))).map((item) => ({ code: normalizeCode(item.code), meaning: String(item.meaning || "") })) : [],
       time,
@@ -63,15 +63,29 @@ export function selectTerraceObservations(memos, date, matchesSource = () => tru
       subject: record.subject || record.objectName || record.name || "観察記録",
       place: typeof record.place === "string" ? record.place : "",
       activity: record.activity || record.state || "",
+      activityCategories: Array.isArray(record.activityClassification?.categories)
+        ? record.activityClassification.categories.filter((category) => typeof category?.id === "string" && category.id
+          && typeof category.label === "string" && category.label).map(({ id, label }) => ({ id, label }))
+        : [],
       impression: record.impression || "",
+      translations: record.translations?.en ?? null,
+      emotionAnalysis: record.emotionAnalysis ?? null,
+      observedEmotionAnalysis: record.observedEmotionAnalysis ?? null,
       desc: record.desc || "",
       memo: record.memo || "",
       count: record.recordType === "objects" ? record.qty : record.countMin,
       age: record.age || "",
+      ageCodes: Array.isArray(record.ageCodes) ? [...record.ageCodes] : [],
       gender: record.gender || "",
       direction: record.direction ?? null,
       motion: record.motion ?? null,
       groupType: record.groupType || "",
+      personAttributeTags: record.recordType !== "objects" && Array.isArray(record.personAttributeTags)
+        ? [...new Set(record.personAttributeTags.filter((tag) => typeof tag === "string" && tag.trim()).map((tag) => tag.trim()))]
+        : [],
+      personTags: record.recordType !== "objects" && Array.isArray(record.personTags)
+        ? [...new Set(record.personTags.filter((tag) => typeof tag === "string" && tag.trim()))]
+        : [],
     });
   }
   records.sort((a, b) => a.time - b.time || a.id.localeCompare(b.id));

@@ -11,9 +11,10 @@ test("appearance selector and obsolete toolbar dependency are removed", () => {
   assert.doesNotMatch(read("../js/toolbar.js"), /data-appearance|setAppearance/u);
   assert.doesNotMatch(read("../style.css"), /appearance-switch/u);
 });
-test("game grading is initialized directly, without alternate mode state", () => {
+test("night grading is limited to the 3D terrace without restoring an appearance selector", () => {
   const view = read("../js/mapView.js");
-  assert.match(view, /canvas\.style\.filter = GAME_STYLE\.filter/u);
+  assert.match(view, /night && mode === "3d" \? TERRACE_NIGHT : GAME_STYLE/u);
+  assert.match(read("../js/modelOnly.js"), /night: true/u);
   assert.match(view, /renderer\.toneMappingExposure = GAME_STYLE\.exposure/u);
   assert.doesNotMatch(view, /hybrid|setAppearance/u);
   assert.doesNotMatch(read("../js/modelAppearance.js"), /setMode|setAppearance|hybrid/u);
