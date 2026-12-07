@@ -485,12 +485,13 @@ svg.scope-map {
   grid-template-columns: 1fr;
   grid-template-rows: auto minmax(0, 1fr);
   align-items: start;
-  row-gap: 10px;
+  row-gap: 7px;
   padding-bottom: 12px;
 }
 .slide-tutorial-details h1 { margin: 0; font-size: 30px; }
+.slide-tutorial-details .tutorial-lead { margin-top: 8px; }
 .place-tutorial {
-  width: 470px;
+  width: 640px;
   justify-self: center;
   margin: 0;
 }
@@ -499,22 +500,23 @@ svg.scope-map {
 .place-tutorial-callout {
   position: absolute;
   display: grid;
-  align-content: center;
-  gap: 4px;
-  width: 33%;
-  min-height: 28%;
-  padding: 6px 7px;
-  border: 1px solid #98bda8;
-  background: rgb(19 36 28 / 94%);
-  color: #f0f6f1;
+  align-content: start;
+  gap: 5px;
+  width: 33.8%;
+  height: 136px;
+  padding: 8px 10px;
+  border: 1px solid #74664e;
+  border-radius: 3px;
+  background: #2e2b26;
+  color: #f2eadc;
   font-family: system-ui, "Yu Gothic UI", sans-serif;
 }
-.place-tutorial-callout h2 { margin: 0; color: var(--accent); font-size: 13px; }
-.place-tutorial-callout p { margin: 0; font-size: 10.5px; line-height: 1.35; white-space: pre-line; }
-.place-tutorial-records { top: 49%; left: 1.05%; min-height: 44%; }
-.place-tutorial-activity { top: 8.9%; left: 1.05%; }
-.place-tutorial-attributes { top: 8.9%; left: 34.9%; }
-.place-tutorial figcaption { margin-top: 3px; }
+.place-tutorial-callout h2 { margin: 0; color: #dbc59b; font-size: 15px; }
+.place-tutorial-callout p { margin: 0; font-size: 12px; line-height: 1.35; white-space: pre-line; }
+.place-tutorial-records { top: 49.7%; left: .83%; }
+.place-tutorial-activity { top: 9.4%; left: .83%; }
+.place-tutorial-attributes { top: 9.4%; left: 35.33%; }
+.place-tutorial figcaption { margin: 0; }
 .place-tutorial .view-link { margin: 0; padding: 3px 0; }
 .tutorial-figure {
   --demo-duration: 4.5s;
@@ -532,6 +534,8 @@ svg.scope-map {
   overflow: hidden;
 }
 .tutorial-screen img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.tutorial-2d { align-self: start; }
+.tutorial-2d .tutorial-screen { aspect-ratio: 16 / 9; }
 .tutorial-screen .tutorial-after { position: absolute; inset: 0; animation: demo-switch var(--demo-duration) step-end infinite; }
 .tutorial-cursor { position: absolute; inset: var(--screen-border); z-index: 1; pointer-events: none; animation: demo-fade var(--demo-duration) step-end infinite; }
 .tutorial-pointer, .tutorial-cursor::after {

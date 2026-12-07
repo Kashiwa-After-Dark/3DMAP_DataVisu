@@ -15,7 +15,9 @@ const pageMarks = document.querySelector("#page-marks");
 const returnLink = document.querySelector("#return-link");
 const language = document.querySelector("#language-link");
 const showCover = false;
-const slides = showCover ? allSlides : allSlides.filter(({ figure }) => figure !== "scope");
+const showAnalysis = false;
+const slides = allSlides.filter(({ figure }) =>
+  (showCover || figure !== "scope") && (showAnalysis || figure !== "analysis"));
 let index;
 
 const sectionHashes = {
@@ -31,6 +33,10 @@ const slideHash = (i) => {
 };
 function fromHash() {
   const hash = location.hash === "#slide-03" ? sectionHashes.location : location.hash;
+  if (!showAnalysis) {
+    const view = Object.keys(analysisHashes).find((key) => analysisHashes[key] === hash);
+    if (view) return slides.findIndex((slide) => slide.figure === "tutorial" && slide.view === view);
+  }
   return Math.max(0, slides.findIndex((_, i) => slideHash(i) === hash));
 }
 function terraceLink(view = state.view) {
@@ -256,7 +262,7 @@ function buildAnalysis(chart, result, discussion) {
   return [analysis, buildEvidence(chart)];
 }
 
-const demoPoints = { "3d": [82, 833], "2d": [570, 395], sankey: [711, 455] };
+const demoPoints = { "3d": [82, 833], "2d": [743, 346], sankey: [711, 455] };
 function buildTutorial(view, guideSections) {
   const copy = node("div", "analysis-copy tutorial-copy");
   const labels = ui(["可視化方法", "機能", "見方"], ["Visualization", "Controls", "How to read"]);
@@ -267,18 +273,19 @@ function buildTutorial(view, guideSections) {
     copy.append(section);
   });
   const demo = node("figure", "tutorial-figure");
-  if (view === "3d") demo.classList.add("tutorial-3d");
+  demo.classList.add(`tutorial-${view}`);
   const preview = node("div", "tutorial-preview");
   const screen = node("div", "tutorial-screen");
   const [x, y] = demoPoints[view];
-  demo.style.setProperty("--click-x", `${x / 1128 * 100}%`);
-  demo.style.setProperty("--click-y", `${y / 852 * 100}%`);
+  const [width, height] = view === "2d" ? [1440, 810] : [1128, 852];
+  demo.style.setProperty("--click-x", `${x / width * 100}%`);
+  demo.style.setProperty("--click-y", `${y / height * 100}%`);
   const cursor = node("span", "tutorial-cursor");
   cursor.setAttribute("aria-hidden", "true");
   cursor.append(node("span", "dot-pointer tutorial-pointer"));
   const before = view === "3d" ? ui("「場所」を表示した3D画面", "3D view showing Places") : ui("操作前の画面", "Before the click");
   const after = view === "3d" ? ui("「感情」を表示した3D画面", "3D view showing Feelings") : ui("クリック後の画面", "After the click");
-  const versions = { "3d": "?v=20261207-places", "2d": "?v=20261207-guide-2d-layout" };
+  const versions = { "3d": "?v=20261207-places", "2d": "?v=20261207-wide-detail" };
   const beforeImage = `deck-tutorial-${view}-before.png${versions[view] ?? ""}`;
   screen.append(photo(beforeImage, before),
     photo(`deck-tutorial-${view}-after.png${view === "2d" ? versions["2d"] : ""}`, after, "tutorial-after"));
@@ -292,7 +299,7 @@ function buildTutorial(view, guideSections) {
 function buildPlaceTutorial(panels, view) {
   const figure = node("figure", "place-tutorial");
   const preview = node("div", "place-tutorial-preview");
-  preview.append(photo("deck-tutorial-2d-after.png?v=20261207-guide-2d-layout",
+  preview.append(photo("deck-tutorial-2d-after.png?v=20261207-wide-detail",
     ui("場所を選択した2D画面", "2D map with a place selected")));
   for (const { id, [state.lang]: [title, description] } of panels) {
     const callout = node("section", `place-tutorial-callout place-tutorial-${id}`);
