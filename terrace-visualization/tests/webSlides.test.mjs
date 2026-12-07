@@ -57,7 +57,7 @@ test("each tutorial uses two full-size captures from the live view", async () =>
     assert.notDeepEqual(...captures);
     for (const bytes of captures) {
       assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
-      assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1128, 852]);
+      assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], view === "2d" ? [1440, 810] : [1128, 852]);
     }
   }
 });
