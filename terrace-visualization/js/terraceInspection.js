@@ -4,8 +4,8 @@ import { createIcons, X } from "https://cdn.jsdelivr.net/npm/lucide@0.468.0/+esm
 import { selectRingObservations } from "./ringInspectionModel.js";
 import { activityText, isEnglish, placeText, recordText, ui } from "./terraceLanguage.js?v=20261202-language1";
 import { COMPARISON_PERIODS } from "./terraceComparisonModel.js?v=20261202-compare1";
-import { compactPersonLabel, placeCodeForHit, splitPlaceRecords } from "./placeInsightModel.js?v=20261203-place-dots14";
-import { createPlaceInsights } from "./placeInsights.js?v=20261207-local-attributes";
+import { compactPersonLabel, placeCodeForHit, splitPlaceRecords } from "./placeInsightModel.js?v=20261207-2d-period";
+import { createPlaceInsights } from "./placeInsights.js?v=20261208-deck-layout";
 
 const observationTime = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
@@ -39,7 +39,7 @@ function renderObservationCard(record, showPlace) {
   return item;
 }
 
-export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRecords = [] }) {
+export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRecords = [], deckOverview }) {
   const panel = document.querySelector("#terrace-inspection");
   const title = panel.querySelector("h2");
   const caption = panel.querySelector(".inspection-caption");
@@ -91,9 +91,9 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
   new ResizeObserver(updateConnector).observe(panel);
   panel.addEventListener("animationend", updateConnector);
 
-  function renderPlaceList(rows, period) {
-    caption.textContent = ui(`${rows.length}件`, `${rows.length} records`);
-    const { current, other } = splitPlaceRecords(rows, period);
+  function renderPlaceList({ current, other }, period) {
+    const total = current.length + other.length;
+    caption.textContent = ui(`${total}件`, `${total} records`);
     list.replaceChildren();
     const section = (label) => {
       const divider = document.createElement("li");
@@ -101,13 +101,13 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
       divider.textContent = label;
       list.append(divider);
     };
-    section(`${COMPARISON_PERIODS[period]} · ${ui(`${current.length}件`, `${current.length} records`)}`);
+    const label = period === null ? ui("全時間", "All times") : COMPARISON_PERIODS[period];
+    section(`${label} · ${ui(`${current.length}件`, `${current.length} records`)}`);
     list.append(...current.map((record) => renderObservationCard(record, false)));
     if (other.length) {
-      const divider = document.createElement("li");
-      divider.className = "inspection-period-divider";
-      divider.setAttribute("aria-hidden", "true");
-      list.append(divider, ...other.map((record) => renderObservationCard(record, false)));
+      section(ui("選択時間帯外", "Outside the selected time band"));
+      list.lastElementChild.classList.add("inspection-period-other");
+      list.append(...other.map((record) => renderObservationCard(record, false)));
     }
     list.scrollTop = 0;
   }
@@ -122,12 +122,13 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
     panel.dataset.mode = mode;
     const place = ringView ? hit.code : hit.place;
     const placeRecords = !ringView && place ? allRecords.filter(({ placeCodes }) => placeCodes.includes(place)) : detail.records;
+    const recordsByPeriod = ringView ? null : splitPlaceRecords(placeRecords, periodIndex);
     const places = new Set(detail.records.map((record) => recordText(record, 2, record.place)?.trim()).filter(Boolean));
     title.textContent = ringView ? placeText(hit.code, catalog.find(({ code }) => code === hit.code)?.label ?? hit.code)
       : place ? placeText(place, catalog.find(({ code }) => code === place)?.label ?? place)
         : places.size === 1 ? places.values().next().value : ui("メッシュの観察記録", "Observations in this area");
     const tags = ringView ? [{ label: hit.label ?? "カテゴリなし", color: hit.color }]
-      : [...new Map(placeRecords.flatMap(({ activityCategories = [] }) => activityCategories)
+      : [...new Map(recordsByPeriod.current.flatMap(({ activityCategories = [] }) => activityCategories)
         .map(({ id, label }) => [id, { id, ...activityMesh.tagEntry(id), label }])).values()];
     tagList.replaceChildren(...tags.map(({ id, label, color }) => {
       const chip = document.createElement("strong");
@@ -140,8 +141,8 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
     caption.hidden = ringView;
     if (ringView) list.replaceChildren(...placeRecords.map((record) => renderObservationCard(record, true)));
     else {
-      renderPlaceList(placeRecords, periodIndex);
-      insights.show({ local: placeRecords, records: allRecords, period: periodIndex, place });
+      renderPlaceList(recordsByPeriod, periodIndex);
+      insights.show({ local: placeRecords, records: allRecords, period: periodIndex, placeName: title.textContent });
       linkedPanels = [panel, ...insightsRoot.querySelectorAll("[data-place-connector]")];
     }
     panel.dataset.pinned = String(fixed);
@@ -157,6 +158,7 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
     connector.classList.remove("is-linked");
     rings?.select(null);
     activityMesh.select(null);
+    activityMesh.hover(null);
     panel.hidden = true;
     insights.hide();
     canvas.style.cursor = "";
@@ -170,9 +172,9 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
   canvas.addEventListener("pointermove", (event) => {
     if (context?.mode !== "2d") return;
     const hit = event.buttons || event.pointerType === "touch" ? null
-      : activityMesh.hitAt(event.clientX, event.clientY, canvas.getBoundingClientRect());
-    activityMesh.hover(hit);
-    canvas.style.cursor = hit !== null ? "pointer" : "";
+      : activityMesh.pickAt(event.clientX, event.clientY, canvas.getBoundingClientRect());
+    activityMesh.hover(hit?.group ?? null, hit?.isGray);
+    canvas.style.cursor = hit?.group || hit?.isGray ? "pointer" : "";
   });
   canvas.addEventListener("pointerleave", () => { activityMesh.hover(null); canvas.style.cursor = ""; });
   canvas.addEventListener("pointercancel", () => { press = null; activityMesh.hover(null); });
@@ -187,8 +189,15 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
     if (context.mode === "2d" && comparisonPanel && !comparisonPanel.hidden) return;
     const { clientX, clientY } = event;
     const point = context.mode === "2d" ? new Vector3() : null;
+    const meshPick = point && activityMesh.pickAt(clientX, clientY, canvas.getBoundingClientRect(), point);
+    if (meshPick?.isGray && deckOverview) {
+      clear();
+      deckOverview.open();
+      return;
+    }
+    if (context.mode === "2d") deckOverview?.close();
     const hit = context.mode === "3d" ? rings.hitAt(clientX, clientY)
-      : activityMesh.hitAt(clientX, clientY, canvas.getBoundingClientRect(), point);
+      : meshPick?.group ?? null;
     const same = context.mode === "3d" ? hit?.code === pinned?.code && hit?.tag === pinned?.tag : hit === pinned?.id;
     if (hit === null || same) { clear(); return; }
     if (context.mode === "3d") {
@@ -205,12 +214,21 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
     show(pinned, true);
   });
   close.addEventListener("click", clear);
+  canvas.addEventListener("keydown", (event) => {
+    if (context?.mode !== "2d" || !deckOverview || !comparisonPanel?.hidden || !["Enter", " "].includes(event.key)) return;
+    event.preventDefault();
+    clear();
+    deckOverview.open();
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !panel.hidden) clear();
   });
   return {
     clear,
-    refreshLanguage() { if (pinned !== null) show(pinned, true); },
+    refreshLanguage() {
+      setCanvasDescription();
+      if (pinned !== null) show(pinned, true);
+    },
     setContext(next) {
       const periodChanged = context?.periodIndex !== next.periodIndex;
       const modeChanged = context?.mode !== next.mode;
@@ -218,6 +236,11 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
         clear();
       }
       context = next;
+      if (modeChanged && deckOverview) {
+        if (next.mode === "2d") canvas.tabIndex = 0;
+        else canvas.removeAttribute("tabindex");
+        setCanvasDescription();
+      }
       if (modeChanged || periodChanged) activityMesh.hover(null);
       if (!modeChanged && periodChanged && next.mode === "2d" && pinned) {
         const id = activityMesh.groupAt(pinned.anchor);
@@ -228,4 +251,9 @@ export function bindTerraceInspection({ canvas, rings, activityMesh, view, allRe
     },
     isPinned: () => pinned !== null,
   };
+  function setCanvasDescription() {
+    if (!deckOverview) return;
+    if (context?.mode === "2d") canvas.setAttribute("aria-description", ui("Enterキーでデッキ全体の集計を開く", "Press Enter to open the deck overview"));
+    else canvas.removeAttribute("aria-description");
+  }
 }

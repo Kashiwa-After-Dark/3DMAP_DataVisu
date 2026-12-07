@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { readPeopleAreas } from "./peopleRegionGeometry.js";
 import { activityLegend, summarizeRingActivities } from "./ringActivityModel.js";
-import { aggregateMesh, createMeshGrid, createActivityMosaic } from "./activityMeshModel.js?v=20261124-local-cells1";
+import { terraceActivityColor } from "./terraceActivityPalette.js";
+import { aggregateMesh, createMeshGrid, createActivityMosaic, isGrayDeckCell } from "./activityMeshModel.js?v=20261208-deck-mesh";
 import { buildMeshInspectionGroups } from "./meshInspectionGroups.js?v=20261124-mesh-fringe1";
 
 const FADE_MS = 650;
@@ -38,6 +39,7 @@ const GRID_FRAGMENT = `
   uniform sampler2D groupIds;
   uniform float hoverGroup;
   uniform float selectedGroup;
+  uniform float deckHover;
   vec4 neighborTint(vec2 cell) {
     // Use one recorded color per cell, with a stable order for ties.
     vec4 tint = activityCell(cell + vec2(-1.0, 0.0));
@@ -62,12 +64,16 @@ const GRID_FRAGMENT = `
     vec2 edge = abs(fract(uv - 0.5) - 0.5) / pixel;
     float line = (1.0 - smoothstep(0.12, 0.82, min(edge.x, edge.y))) * 0.38;
     vec4 tint = activityCell(uv);
-    float fill = max(0.20, tint.a * 0.73);
+    float fill = max(0.20, tint.a * 0.82);
     vec3 fillColor = tint.a > 0.0 ? tint.rgb : vec3(0.47);
     if (tint.a == 0.0) {
       vec4 nearby = neighborTint(cell);
       fillColor = mix(fillColor, nearby.rgb, 0.70 * nearby.a);
       fill += 0.10 * nearby.a;
+      if (deckHover > 0.0 && nearby.a == 0.0) {
+        fillColor = mix(fillColor, vec3(0.60, 0.90, 0.75), 0.64);
+        fill = 0.32;
+      }
     }
     float alpha = line + fill * (1.0 - line);
     vec3 color = (vec3(0.27) * line + fillColor * fill * (1.0 - line)) / max(0.001, alpha);
@@ -117,10 +123,10 @@ export function createActivityMeshLayer(view, model, project = null) {
   const gridUniforms = { cells: { value: texture }, previousCells: { value: previousTexture }, cellBlend,
     origin: { value: new THREE.Vector2(grid.origin.x, grid.origin.z) },
     dimensions: { value: new THREE.Vector2(grid.width, grid.height) }, stepSize: { value: grid.step } };
-  const hoverGroup = { value: 0 }, selectedGroup = { value: 0 };
+  const hoverGroup = { value: 0 }, selectedGroup = { value: 0 }, deckHover = { value: 0 };
   const material = new THREE.ShaderMaterial({
     vertexShader: GRID_VERTEX, fragmentShader: GRID_FRAGMENT,
-    uniforms: { ...gridUniforms, groupIds: { value: groupTexture }, hoverGroup, selectedGroup },
+    uniforms: { ...gridUniforms, groupIds: { value: groupTexture }, hoverGroup, selectedGroup, deckHover },
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   const layer = new THREE.Group();
@@ -165,6 +171,20 @@ export function createActivityMeshLayer(view, model, project = null) {
     }
     previousTexture.needsUpdate = true;
   }
+  function pickAt(clientX, clientY, rect, point) {
+    if (!layer.visible || !drawn || !rect.width || !rect.height) return null;
+    ndc.set((clientX - rect.left) / rect.width * 2 - 1, 1 - (clientY - rect.top) / rect.height * 2);
+    const camera = view.getCamera();
+    camera.updateMatrixWorld();
+    pickRay.setFromCamera(ndc, camera);
+    const hit = pickRay.intersectObjects(model.focusMeshes, false)[0];
+    if (!hit) return null;
+    const index = grid.cellAt(hit.point.x, hit.point.z);
+    if (index === null) return null;
+    point?.copy(hit.point);
+    const group = ids?.[index] || null;
+    return { group, isGray: group === null && isGrayDeckCell(index, grid.width, grid.height, (cell) => pixels[cell * 4 + 3] > 0) };
+  }
   return {
     animate(time) {
       if (!layer.visible || fadeStarted === null) return false;
@@ -173,17 +193,12 @@ export function createActivityMeshLayer(view, model, project = null) {
       if (t === 1) fadeStarted = null;
       return true;
     },
-    hitAt(clientX, clientY, rect, point) {
-      if (!layer.visible || !rect.width || !rect.height) return null;
-      ndc.set((clientX - rect.left) / rect.width * 2 - 1, 1 - (clientY - rect.top) / rect.height * 2);
-      const camera = view.getCamera();
-      camera.updateMatrixWorld();
-      pickRay.setFromCamera(ndc, camera);
-      const hit = pickRay.intersectObjects(model.focusMeshes, false)[0];
-      if (hit) point?.copy(hit.point);
-      return hit ? ids?.[grid.cellAt(hit.point.x, hit.point.z)] || null : null;
+    pickAt,
+    hitAt(clientX, clientY, rect) { return pickAt(clientX, clientY, rect)?.group ?? null; },
+    hover(id, grayDeck = false) {
+      showGroup(hoverGroup, id);
+      showGroup(deckHover, Number(grayDeck));
     },
-    hover(id) { showGroup(hoverGroup, id); },
     select(id) { showGroup(selectedGroup, id); },
     groupAt(anchor) { return anchor ? ids?.[grid.cellAt(anchor.x, anchor.z)] || null : null; },
     anchor(id) {
@@ -209,7 +224,8 @@ export function createActivityMeshLayer(view, model, project = null) {
     setVisible(visible) { layer.visible = visible; view.invalidate(); },
     setRecords(records) {
       const legend = activityLegend(summarizeRingActivities(records, new Set(records.flatMap(({ placeCodes }) => placeCodes))))
-        .filter(({ tag }) => tag !== null);
+        .filter(({ tag }) => tag !== null)
+        .map((entry) => ({ ...entry, color: terraceActivityColor(entry.tag, entry.label) }));
       tagEntries = new Map(legend.map((entry) => [entry.tag, entry]));
       palette = new Map(legend.map(({ tag, color }) => [tag, new THREE.Color(color)]));
       return legend;

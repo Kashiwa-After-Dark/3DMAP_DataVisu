@@ -5,14 +5,14 @@ import { bindModelViewSwitch } from "./modelViewSwitch.js?v=20261126-guide1";
 import { createPeopleDemo } from "./peopleDemo.js?v=20261129-prewarm1";
 import { createFigureFactory } from "./peopleFigure.js?v=20261129-prewarm1";
 import { createDeckRouteLayer } from "./deckRouteLayer.js?v=20261206-shared-dots";
-import { bindPeoplePeriodControls } from "./peoplePeriodControls.js?v=20261206-slide-overlay";
+import { bindPeoplePeriodControls } from "./peoplePeriodControls.js?v=20261208-deck-intervals";
 import { createImpressionCloud, prewarmImpressionFont } from "./impressionCloud.js?v=20261206-layer-fade";
 import { createTerracePlacePins } from "./terracePlacePins.js?v=20261206-layer-fade";
 import { loadTerraceObservations } from "./observationData.js?v=20261203-place-comparison1";
 import { buildPlaceCatalog } from "./placeSummaryModel.js";
-import { createTerraceSankey } from "./terraceSankey.js?v=20261206-category-gaps";
+import { createTerraceSankey } from "./terraceSankey.js?v=20261207-activity-palette";
 import { bindTerraceFooter } from "./terraceFooter.js?v=20261206-sankey-footer-controls";
-import { readDeckView, deckViewParams } from "./deckViewState.js";
+import { readDeckView, deckViewParams } from "./deckViewState.js?v=20261207-2d-period";
 import { bindSlideOverlay } from "./slideOverlay.js";
 import { createLoadingProgress } from "./loadingProgress.js?v=20261128-load-progress1";
 import { bindTerraceLanguage, ui } from "./terraceLanguage.js?v=20261202-language1";
@@ -133,7 +133,7 @@ try {
   await showStage("details", "人物の歩行経路と配置を準備中");
 
   function prepareOverhead() {
-    overheadReady ??= import("./terrace2dView.js?v=20261207-local-attributes").then(({ createTerrace2dView }) => {
+    overheadReady ??= import("./terrace2dView.js?v=20261208-deck-counts-layout").then(({ createTerrace2dView }) => {
       overhead = createTerrace2dView(view, model, canvas, records, {
         catalog, onTrace: traceComparison,
       });
@@ -194,7 +194,8 @@ try {
   });
   if (requestedView.period !== null || requestedView.allTime || requestedView.allData) {
     periodControls.setSankeyScope({ period: requestedView.period ?? undefined,
-      allTime: requestedView.allTime, allData: requestedView.allData }, false);
+      allTime: requestedView.view === "sankey" && requestedView.allTime, allData: requestedView.allData }, false);
+    if (requestedView.view === "2d" && requestedView.allTime) periodControls.setMapAllTime(true, false);
   }
   if (requestedView.view && requestedView.view !== "3d") await selectMode(requestedView.view);
   else if (!startIn3d) await selectMode("2d");

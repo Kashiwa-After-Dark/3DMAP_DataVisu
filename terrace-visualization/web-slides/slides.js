@@ -1,6 +1,6 @@
 /** Renders an addressable, manually paced deck without loading the map or survey API. */
-import { deckViewParams, readDeckView } from "../js/deckViewState.js";
-import { deckSources, slides as allSlides, views } from "./content.js?v=20261207-demo-toggle";
+import { deckViewParams, readDeckView } from "../js/deckViewState.js?v=20261207-2d-period";
+import { deckSources, slides as allSlides, views } from "./content.js?v=20261207-guide-2d-layout";
 import { typeSlideLines } from "./typewriter.js?v=20261207-visible-dots";
 
 const state = readDeckView(location.search);
@@ -18,7 +18,10 @@ const showCover = false;
 const slides = showCover ? allSlides : allSlides.filter(({ figure }) => figure !== "scope");
 let index;
 
-const sectionHashes = { scope: "#slide-01", location: "#slide-02", levels: "#slide-04", overview: "#slide-05" };
+const sectionHashes = {
+  scope: "#slide-01", location: "#slide-02", levels: "#slide-04", overview: "#slide-05",
+  "tutorial-details": "#use-2d-details",
+};
 const analysisHashes = { "3d": "#slide-06", "2d": "#slide-07", sankey: "#slide-08" };
 const slideHash = (i) => {
   const { figure, view } = slides[i];
@@ -42,6 +45,15 @@ function node(tag, className, text) {
   if (className) element.className = className;
   if (text) element.textContent = text;
   return element;
+}
+
+function emphasizeParagraph(className, text, phrase) {
+  const paragraph = node("p", className, text);
+  const start = text.indexOf(phrase);
+  if (start < 0) return paragraph;
+  const emphasis = node("strong", "text-emphasis", phrase);
+  paragraph.replaceChildren(text.slice(0, start), emphasis, text.slice(start + phrase.length));
+  return paragraph;
 }
 
 function viewLink(text, view) {
@@ -119,7 +131,7 @@ function stationLoader() {
   loader.setAttribute("aria-hidden", "true");
   const track = node("span", "station-load-track");
   track.append(node("span", "station-load-fill"));
-  loader.append(node("span", "station-building"), track, node("span", "station-train"));
+  loader.append(node("span", "station-building"), track);
   return loader;
 }
 
@@ -137,6 +149,8 @@ function buildScopePanel() {
   details.hidden = true;
   const open = scopeButton(ui("→ 分類を見る", "→ View classifications"));
   const close = scopeButton(ui("→ 閉じる", "→ Close"));
+  const classification = node("div", "scope-classification");
+  let mapReady;
   open.setAttribute("aria-controls", details.id);
   open.setAttribute("aria-expanded", "false");
   function setExpanded(expanded) {
@@ -144,6 +158,14 @@ function buildScopePanel() {
     details.hidden = !expanded;
     open.setAttribute("aria-expanded", String(expanded));
     (expanded ? close : open).focus({ preventScroll: true });
+    if (expanded && !mapReady) {
+      classification.textContent = ui("場所の地図を読み込み中…", "Loading the place map…");
+      mapReady = import("./scopeMap.js?v=20261207-place-mesh").then(({ buildScopeMap }) => buildScopeMap(classification, ui))
+        .catch(() => {
+          classification.textContent = ui("地図を読み込めませんでした。閉じて、分類を開き直してください。", "Could not load the map. Close and reopen classifications to try again.");
+          mapReady = undefined;
+        });
+    }
   }
   open.addEventListener("click", () => setExpanded(true));
   close.addEventListener("click", () => setExpanded(false));
@@ -153,18 +175,21 @@ function buildScopePanel() {
     event.stopPropagation();
     setExpanded(false);
   });
-  const list = node("ul", "scope-places");
-  for (const [ja, en] of [["ベンチ", "Bench"], ["モニター前", "In front of the screen"],
-    ["テラスV字", "V-shaped terrace"], ["エスカレーター", "Escalator"], ["花屋前", "In front of the flower shop"]]) {
-    list.append(node("li", "", ui(ja, en)));
-  }
-  details.append(node("h2", "", ui("場所の分類", "Place classification")), list, close);
+  details.append(node("h2", "", ui("場所の分類", "Place classification")), classification, close);
+  const coordinates = node("p");
+  coordinates.append(
+    node("strong", "", ui("座標", "Coordinates")),
+    ui("は観察対象の位置ではなく、\n観察者が", " identify where the observer "),
+    node("strong", "", ui("記録した場所", "recorded the entry")),
+    ui("である。", ", rather than the position of the person observed."),
+  );
+  const grouping = node("p");
+  grouping.append(node("strong", "", ui("観察された場所は、場所の記録を基に分類。", "Observations are grouped by their recorded place.")));
   panel.append(
       node("h2", "", ui("［記録の座標］", "[ Record coordinates ]")),
-      node("p", "", ui("座標は観察対象者の位置ではなく、\n観察者が記録した場所である。", "Coordinates show where the observer recorded the entry.")),
+      coordinates,
       node("h2", "", ui("［場所の分類］", "[ Place classification ]")),
-      node("p", "", ui("観察された場所は、記録を基に分類する。",
-        "Each observation is grouped by its recorded place on the deck.")),
+      grouping,
       open,
     );
   region.append(panel, details);
@@ -237,12 +262,13 @@ function buildTutorial(view, guideSections) {
   const labels = ui(["可視化方法", "機能", "見方"], ["Visualization", "Controls", "How to read"]);
   guideSections.forEach((text, index) => {
     const section = node("section");
-    section.append(node("h2", "", `[${labels[index]}]`), node("p", "", text));
+    const paragraph = view === "2d" && index === 1 ? emphasizeParagraph("", text, ui("場所を選択", "Select a place")) : node("p", "", text);
+    section.append(node("h2", "", `[${labels[index]}]`), paragraph);
     copy.append(section);
   });
-  copy.append(viewLink(openViewLabel, view));
   const demo = node("figure", "tutorial-figure");
   if (view === "3d") demo.classList.add("tutorial-3d");
+  const preview = node("div", "tutorial-preview");
   const screen = node("div", "tutorial-screen");
   const [x, y] = demoPoints[view];
   demo.style.setProperty("--click-x", `${x / 1128 * 100}%`);
@@ -252,11 +278,31 @@ function buildTutorial(view, guideSections) {
   cursor.append(node("span", "dot-pointer tutorial-pointer"));
   const before = view === "3d" ? ui("「場所」を表示した3D画面", "3D view showing Places") : ui("操作前の画面", "Before the click");
   const after = view === "3d" ? ui("「感情」を表示した3D画面", "3D view showing Feelings") : ui("クリック後の画面", "After the click");
-  const beforeImage = `deck-tutorial-${view}-before.png${view === "3d" ? "?v=20261207-places" : ""}`;
+  const versions = { "3d": "?v=20261207-places", "2d": "?v=20261207-guide-2d-layout" };
+  const beforeImage = `deck-tutorial-${view}-before.png${versions[view] ?? ""}`;
   screen.append(photo(beforeImage, before),
-    photo(`deck-tutorial-${view}-after.png`, after, "tutorial-after"));
-  demo.append(screen, cursor);
+    photo(`deck-tutorial-${view}-after.png${view === "2d" ? versions["2d"] : ""}`, after, "tutorial-after"));
+  preview.append(screen, cursor);
+  const caption = node("figcaption");
+  caption.append(viewLink(openViewLabel, view));
+  demo.append(preview, caption);
   return [copy, demo];
+}
+
+function buildPlaceTutorial(panels, view) {
+  const figure = node("figure", "place-tutorial");
+  const preview = node("div", "place-tutorial-preview");
+  preview.append(photo("deck-tutorial-2d-after.png?v=20261207-guide-2d-layout",
+    ui("場所を選択した2D画面", "2D map with a place selected")));
+  for (const { id, [state.lang]: [title, description] } of panels) {
+    const callout = node("section", `place-tutorial-callout place-tutorial-${id}`);
+    callout.append(node("h2", "", `[${title}]`), node("p", "", description));
+    preview.append(callout);
+  }
+  const caption = node("figcaption");
+  caption.append(viewLink(openViewLabel, view));
+  figure.append(preview, caption);
+  return figure;
 }
 
 let clearTransition = () => {};
@@ -303,12 +349,12 @@ function show(nextIndex, updateHash = true) {
     Promise.resolve(initialFill?.finished).catch(() => {}).then(async () => {
       if (stationExit !== exit) return;
       exit.animation = fill.animate([
-        { width: "40%", easing: "step-end" },
-        { width: "69%", offset: .4, easing: "step-end" },
+        { width: "40%" },
+        { width: "69%", offset: .4 },
         { width: "100%", offset: .85 },
         { width: "100%" },
       ], {
-        duration: 640, fill: "forwards",
+        duration: 640, easing: "ease-in-out", fill: "forwards",
       });
       await exit.animation.finished.catch(() => {});
       if (stationExit !== exit) return;
@@ -323,9 +369,10 @@ function show(nextIndex, updateHash = true) {
 function renderSlide(nextIndex, updateHash) {
   const initial = index === undefined;
   index = nextIndex;
-  const { figure, view, chart, prompt, guideSections, [state.lang]: [chapter, title, lead, note] } = slides[index];
+  const { figure, view, chart, prompt, guideSections, panels, [state.lang]: [chapter, title, lead, note] } = slides[index];
   deck.classList.toggle("has-fixed-rule", figure !== "scope" && figure !== "location");
   const page = node("article", `slide-page page-${figure}`);
+  page.classList.toggle("page-green", figure !== "scope" && figure !== "location" && figure !== "levels");
   page.setAttribute("aria-labelledby", "slide-title");
   const slide = node("div", `slide slide-terminal slide-${figure}`);
   page.append(slide);
@@ -335,9 +382,13 @@ function renderSlide(nextIndex, updateHash) {
     const copy = node("div", "slide-copy");
     if (figure === "scope") copy.append(node("p", "cover-brand", "KASHIWA AFTER DARK"));
     copy.append(node("p", "terminal-prompt", prompt), heading);
-    if (figure === "tutorial") copy.append(node("p", "tutorial-lead", lead));
+    if (figure === "tutorial" || figure === "tutorial-details") {
+      copy.append(figure === "tutorial" && view === "2d"
+        ? emphasizeParagraph("tutorial-lead", lead, ui("行動", "activities"))
+        : node("p", "tutorial-lead", lead));
+    }
     if (figure === "scope") copy.append(node("p", "cover-kicker", "> WHAT WE EXPLORED"));
-    if (!["analysis", "tutorial", "levels"].includes(figure)) {
+    if (!["analysis", "tutorial", "tutorial-details", "levels"].includes(figure)) {
       if (lead) copy.append(node("p", "lead", lead));
       if (note) copy.append(node("p", "note", note));
     }
@@ -352,15 +403,16 @@ function renderSlide(nextIndex, updateHash) {
       const summary = node("div", "levels-summary");
       summary.append(
         node("h2", "", ui("［デッキとは］", "[ What is the deck? ]")),
-        node("p", "lead", lead),
-        node("h2", "", ui("［通路であり、広場でもある］", "[ A walkway and a plaza ]")),
-        node("p", "note", note),
+        emphasizeParagraph("lead", lead, lead.split("\n")[1]),
+        node("h2", "levels-plaza-heading", ui("［広場であり、通路でもある］", "[ A plaza and a walkway ]")),
+        emphasizeParagraph("note", note, ui("柏市の玄関口", "city’s gateway")),
       );
       slide.append(summary, buildSources());
     }
     if (figure === "overview") slide.append(buildOverview());
     if (figure === "analysis") slide.append(...buildAnalysis(chart, lead, note));
     if (figure === "tutorial") slide.append(...buildTutorial(view, guideSections[state.lang]));
+    if (figure === "tutorial-details") slide.append(buildPlaceTutorial(panels, view));
   }
   const coverOpening = initial && figure === "scope";
   const titleDuration = coverOpening ? 0 : typeSlideLines([heading], { maxDuration: 600 });
@@ -430,7 +482,7 @@ let wheelAt = -Infinity;
 let wheelDistance = 0;
 let wheelAxis;
 deck.addEventListener("wheel", (event) => {
-  if (event.ctrlKey || event.metaKey) return;
+  if (event.ctrlKey || event.metaKey || event.target.closest(".scope-places")) return;
   const axis = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) ? "x" : "y";
   const delta = axis === "x" ? event.deltaX || event.deltaY : event.deltaY;
   if (!delta) return;

@@ -112,6 +112,15 @@ export function isTerraceActivityArea(x) {
   return x >= -5.35 && x <= 9.25;
 }
 
+export function isGrayDeckCell(index, width, height, hasColor) {
+  if (index === null || index < 0 || index >= width * height || hasColor(index)) return false;
+  const x = index % width;
+  return !(x > 0 && hasColor(index - 1))
+    && !(x + 1 < width && hasColor(index + 1))
+    && !(index >= width && hasColor(index - width))
+    && !(index < width * (height - 1) && hasColor(index + width));
+}
+
 export function createActivityMosaic(grid, exact, approximate, inArea = isTerraceActivityArea, recordLookup, onDeck) {
   const { width, height, origin, step } = grid;
   const eligible = (index) => index >= 0 && index < width * height && (!onDeck || onDeck[index]) &&

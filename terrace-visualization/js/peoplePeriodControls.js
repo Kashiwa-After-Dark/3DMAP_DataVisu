@@ -3,7 +3,7 @@
  */
 import { createIcons, Play, Pause } from "https://cdn.jsdelivr.net/npm/lucide@0.468.0/+esm";
 import { filterTerraceObservations } from "./observationModel.js?v=20261123-ring-categories1";
-import { advancePeriodPlayback, PERIOD_DURATION_MS } from "./periodPlayback.js";
+import { advancePeriodPlayback, PERIOD_DURATION_MS, timelineObservationCounts } from "./periodPlayback.js?v=20261208-deck-intervals";
 import { buildPlaceCatalog } from "./placeSummaryModel.js";
 import { ui } from "./terraceLanguage.js?v=20261202-language1";
 
@@ -14,7 +14,11 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
   const timeline = document.querySelector(".people-period-control");
   const buttons = [...timeline.querySelectorAll("[data-people-period]")];
   const pause = timeline.querySelector("#people-demo-pause");
+  const minimize = timeline.querySelector("#deck-timeline-minimize");
+  const track = timeline.querySelector("#deck-timeline-track");
+  const current = timeline.querySelector(".deck-timeline-current");
   const allTimeButton = document.querySelector("#sankey-all-time");
+  const mapAllTimeButton = document.querySelector("#map-all-time");
   const allDataButton = document.querySelector("#sankey-all-data");
   let selectedPeriod = 0;
   let elapsed = 0;
@@ -22,6 +26,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
   let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let chartPaused = true;
   let allTime = false;
+  let mapAllTime = false;
   let allData = false;
   let surveyCatalog;
   let mode = "3d";
@@ -31,17 +36,48 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
   let chartPeriod = null;
   let chartReady;
   let guided = false;
-  const isPaused = () => mode === "sankey" ? chartPaused || allTime : paused;
+  const terraceCounts = timelineObservationCounts(records);
+  const chartCounts = timelineObservationCounts(records, { peopleOnly: true });
+  let surveyCounts;
+  let renderedCounts;
+  let minimized = false;
+  const isAllTime = () => mode === "2d" ? mapAllTime : mode === "sankey" && allTime;
+  const isPaused = () => isAllTime() || (mode === "sankey" ? chartPaused : paused);
+
+  function renderCounts() {
+    const data = mode !== "sankey" ? terraceCounts : !allData ? chartCounts
+      : (surveyCounts ??= timelineObservationCounts(surveyRecords, { peopleOnly: true }));
+    if (data === renderedCounts) return;
+    renderedCounts = data;
+    const timeLabel = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+    const countLabel = (count) => ui(`${count}件`, `${count} records`);
+    buttons.forEach((button, index) => {
+      const count = button.querySelector(".deck-timeline-count");
+      count.textContent = ui(`${data.totals[index]}件`, String(data.totals[index]));
+      button.setAttribute("aria-label", `${PERIODS[index]} · ${countLabel(data.totals[index])}`);
+      const bars = data.bins[index].map((amount, slot) => {
+        const bar = document.createElement("span");
+        const start = (18 + 2 * index) * 60 + slot * 10;
+        bar.title = `${timeLabel(start)}–${timeLabel(start + 10)} · ${countLabel(amount)}`;
+        bar.style.setProperty("--bin-height", `${amount / data.maximum * 100}%`);
+        if (amount) bar.className = "has-records";
+        return bar;
+      });
+      button.querySelector(".deck-timeline-bins").replaceChildren(...bars);
+    });
+  }
 
   function renderMode(initial = false) {
     const overhead = getOverhead();
     overhead?.mesh.setVisible(mode === "2d");
     const selected = filterTerraceObservations(records, String(selectedPeriod));
-    if (mode === "2d" && overhead && meshPeriod !== selectedPeriod) {
-      overhead.mesh.update(selected);
-      meshPeriod = selectedPeriod;
+    const mapPeriod = mode === "2d" && mapAllTime ? null : selectedPeriod;
+    const mapRecords = mapPeriod === null ? records : selected;
+    if (mode === "2d" && overhead && meshPeriod !== (mapPeriod ?? "all")) {
+      overhead.mesh.update(mapRecords);
+      meshPeriod = mapPeriod ?? "all";
     }
-    overhead?.inspection.setContext({ mode, periodIndex: selectedPeriod, records: selected, catalog });
+    overhead?.inspection.setContext({ mode, periodIndex: mapPeriod, records: mapRecords, catalog });
     if (mode === "sankey") {
       const period = `${allData}:${allTime ? "all" : selectedPeriod}`;
       if (chartPeriod !== period) {
@@ -77,16 +113,31 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
   }
 
   function renderProgress() {
-    const fill = allTime ? 0 : elapsed / PERIOD_DURATION_MS * 100;
+    const fill = isAllTime() ? 0 : elapsed / PERIOD_DURATION_MS * 100;
     timeline.style.setProperty("--period-progress", `${fill.toFixed(2)}%`);
   }
 
+  function renderMinimize() {
+    const label = minimized ? ui("タイムラインを展開", "Expand timeline") : ui("タイムラインを最小化", "Minimize timeline");
+    minimize.setAttribute("aria-label", label);
+    minimize.setAttribute("aria-expanded", String(!minimized));
+    minimize.title = label;
+    timeline.classList.toggle("is-minimized", minimized);
+    track.hidden = minimized;
+    current.hidden = !minimized;
+    current.textContent = isAllTime() ? "18–24" : PERIODS[selectedPeriod];
+  }
+
   function renderPeriod(render = true, initial = false) {
-    timeline.classList.toggle("is-all-time", allTime);
-    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(!allTime && index === selectedPeriod)));
+    renderCounts();
+    renderMinimize();
+    const full = isAllTime();
+    timeline.classList.toggle("is-all-time", full);
+    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(!full && index === selectedPeriod)));
+    mapAllTimeButton.setAttribute("aria-pressed", String(mapAllTime));
     allTimeButton.setAttribute("aria-pressed", String(allTime));
     allDataButton.setAttribute("aria-pressed", String(allData));
-    pause.disabled = allTime;
+    pause.disabled = full;
     renderProgress();
     if (render) return renderMode(initial);
   }
@@ -100,8 +151,21 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
   }
 
   function setPeriod(index, render = true) {
+    if (mode === "2d") mapAllTime = false;
+    renderPause();
     return setSankeyScope({ period: index, allData, allTime: false }, render);
   }
+  function setMapAllTime(value, render = true) {
+    mapAllTime = value;
+    elapsed = 0;
+    lastFrame = null;
+    renderPause();
+    return renderPeriod(render);
+  }
+  mapAllTimeButton.addEventListener("click", () => {
+    onManualChange();
+    setMapAllTime(!mapAllTime);
+  });
   function setSankeyScope({ period = selectedPeriod, allTime: time = false, allData: data = false }, render = true) {
     const changed = allTime !== time;
     allTime = time;
@@ -131,6 +195,11 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
     lastFrame = null;
     renderPause();
   });
+  minimize.addEventListener("click", () => {
+    minimized = !minimized;
+    renderMinimize();
+  });
+  renderMinimize();
   renderPause();
   timeline.hidden = false;
   document.addEventListener("visibilitychange", () => { lastFrame = null; });
@@ -138,6 +207,10 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
 
   return {
     refreshLanguage() {
+      renderedCounts = null;
+      renderCounts();
+      renderMinimize();
+      mapAllTimeButton.textContent = ui("全時間", "All times");
       renderPause();
       if (mode === "3d") void impressionCloud.update(filterTerraceObservations(records, String(selectedPeriod)));
       else cloudLanguageDirty = true;
@@ -147,6 +220,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
     },
     animate(now) {
       if (guided || isPaused() || getOverhead()?.inspection.isPinned() || getOverhead()?.comparison.isOpen()
+          || getOverhead()?.deckOverview.isOpen()
           || (mode === "sankey" && sankey.hasSelection()) || document.hidden) {
         lastFrame = null;
         return false;
@@ -163,6 +237,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
     setMode(next, initial = false) {
       mode = next;
       getOverhead()?.comparison.show(mode === "2d");
+      if (mode !== "2d") getOverhead()?.deckOverview.close();
       if (mode !== "sankey") allTime = allData = false;
       lastFrame = null;
       sankey.show(mode === "sankey");
@@ -182,8 +257,9 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
         renderPeriod(false);
       }
     },
-    getSelectedPeriod() { return allTime ? "全時間" : PERIODS[selectedPeriod]; },
-    getDeckScope() { return { period: selectedPeriod, allTime, allData }; },
+    setMapAllTime,
+    getSelectedPeriod() { return isAllTime() ? "全時間" : PERIODS[selectedPeriod]; },
+    getDeckScope() { return { period: selectedPeriod, allTime: isAllTime(), allData }; },
     resetPlaybackClock() { lastFrame = null; },
   };
 }

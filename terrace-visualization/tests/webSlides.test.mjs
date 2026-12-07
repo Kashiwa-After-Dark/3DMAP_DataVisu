@@ -25,13 +25,21 @@ test("the terrace guide merges classification into the bilingual scope slide", a
   assert.doesNotMatch(guide, /id="(?:pages|previous|next)"/);
   assert.match(guide, /<output id="page-number" aria-live="polite"/);
   assert.match(guide, /<article class="slide-page"/);
-  assert.equal(slides.length, 10);
+  assert.equal(slides.length, 11);
   assert.deepEqual(slides.slice(0, 4).map(({ figure }) => figure), ["scope", "location", "levels", "overview"]);
   assert.equal(slides[3].prompt, "$ ./deck --views");
   assert.deepEqual(slides.slice(4).map(({ figure, view }) => [figure, view]),
-    views.flatMap(({ view }) => [["tutorial", view], ["analysis", view]]));
+    views.flatMap(({ view }) => [
+      ["tutorial", view],
+      ...(view === "2d" ? [["tutorial-details", view]] : []),
+      ["analysis", view],
+    ]));
   for (const slide of slides.slice(4)) {
     assert.ok(slide.ja[2] && slide.en[2]);
+    if (slide.figure === "tutorial-details") {
+      assert.deepEqual(slide.panels.map(({ id }) => id), ["records", "activity", "attributes"]);
+      assert.ok(slide.panels.every(({ ja, en }) => ja[0] && ja[1] && en[0] && en[1]));
+    }
     if (slide.figure === "analysis") {
       assert.ok(slide.ja[3] && slide.en[3]);
       assert.ok(["ja", "en"].every((lang) => slide.chart[lang].length === slide.chart.counts.length + 1));

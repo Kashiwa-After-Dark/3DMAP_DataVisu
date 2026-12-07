@@ -2,7 +2,8 @@
 import { activityText, ui } from "./terraceLanguage.js?v=20261202-language1";
 import { COMPARISON_PERIODS } from "./terraceComparisonModel.js?v=20261202-compare1";
 import { AGE_STYLES } from "../../backend/visualEncoding.js";
-import { groupAttributePeers, placeShareTone, rankPlaceAttributes, stackBoundaryLinks, summarizePlacePeriods, tallyPlaceAttributes } from "./placeInsightModel.js?v=20261207-local-attributes";
+import { terraceActivityColor } from "./terraceActivityPalette.js";
+import { activityCountScale, placeActivityComparison, placeAttributeComparison, placePeopleComposition, proportionalIconSlots, stackBoundaryLinks, summarizePlacePeriods } from "./placeInsightModel.js?v=20261208-deck-layout";
 
 const node = (type, text, className) => {
   const item = document.createElement(type);
@@ -17,44 +18,110 @@ const svgNode = (name, attributes) => {
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
   return element;
 };
-const fallbackColors = ["#5cbed3", "#db9c63", "#a692d6", "#8bbf82", "#d69cbb"];
-const genderLabels = {
-  female: ["女性", "Female"], male: ["男性", "Male"], mixed: ["混合", "Mixed"], unknown: ["不明", "Unknown"],
+const peopleKinds = {
+  female: ["女性", "Female", "#ffc27a"], male: ["男性", "Male", "#8fd0f2"],
+  mixed: ["男女混合", "Mixed-gender", "#e879f9"], couple: ["カップル", "Couple", "#ff8fb4"],
+  family: ["家族", "Family", "#62dfb1"], mixed_group: ["属性混合", "Mixed attributes", "#bcafe4"],
+  unknown: ["不明", "Unknown", "#bac7cd"],
+};
+const personSilhouettes = {
+  male: "M1.3 2.8h2.4q.7 0 .7.7v3.2h-.6v4.1q0 .3-.3.3h-.65q-.3 0-.3-.3V7h-.6v3.8q0 .3-.3.3h-.65q-.3 0-.3-.3V6.7H.6V3.5q0-.7.7-.7Z",
+  female: "M1.7 2.8h1.6q.55 0 .7.55l.95 4.45H3.7v3q0 .3-.3.3h-.55q-.3 0-.3-.3v-3h-.1v3q0 .3-.3.3H1.6q-.3 0-.3-.3v-3H.05L1 3.35q.15-.55.7-.55Z",
+};
+
+const isSoloIcon = (id) => ["female", "male", "unknown"].includes(id);
+
+function peopleIcon(id) {
+  const icon = svgNode("svg", { viewBox: isSoloIcon(id) ? "5 0 8 15" : "0 0 18 15", "aria-hidden": "true", focusable: "false" });
+  const person = (type, x, y = 2, scale = 1, color = peopleKinds[type][2]) => {
+    const figure = svgNode("g", { fill: color, transform: `translate(${x} ${y}) scale(${scale})` });
+    figure.append(svgNode("circle", { cx: 2.5, cy: 1.15, r: 1.06 }), svgNode("path", { d: personSilhouettes[type] }));
+    return figure;
+  };
+  if (id === "female" || id === "male") icon.append(person(id, 6.5));
+  else if (id === "unknown") icon.append(person("male", 6.5, 2, 1, peopleKinds.unknown[2]));
+  else if (id === "family") {
+    icon.append(person("male", 1), person("female", 6.5), person("male", 12, 5.5, 0.68, peopleKinds.family[2]));
+  } else if (id === "couple") {
+    icon.append(person("male", 0.5), person("female", 12.5),
+      svgNode("path", { d: "M9 8.7C7.7 7.6 6.6 6.8 6.6 5.8c0-1.3 1.7-1.6 2.4-.6.7-1 2.4-.7 2.4.6 0 1-1.1 1.8-2.4 2.9Z", fill: peopleKinds.couple[2] }));
+  } else {
+    const color = peopleKinds[id][2];
+    icon.append(svgNode("circle", { cx: 9, cy: 7.5, r: 7, fill: "none", stroke: color, "stroke-width": 0.85 }));
+    if (id === "mixed") icon.append(person("male", 5, 3.3, 0.78), person("female", 9.3, 3.3, 0.78));
+    else icon.append(person("male", 5, 3.3, 0.78, color), person("male", 9.3, 3.3, 0.78, color));
+  }
+  return icon;
+}
+const occupationLabels = {
+  "アルバイト": "Part-time worker", "ガールズバー従業員": "Girls' bar staff",
+  "客引き": "Street solicitor", "接客従事者": "Customer service staff",
+  "教育関係者": "Education worker", "演奏者": "Musician",
+  "警備警察関連": "Security or police", "配送従事者": "Delivery worker",
 };
 const ageLabels = {
   C: "Middle school or younger", H: "High school", U: "University", Y: "Young adults",
   A: "Middle-aged adults", S: "Older adults", MX: "Mixed ages", UN: "Unknown",
 };
 
+export function placeAgeLabel(id) {
+  return ui(AGE_STYLES[id].label, id === "OBJ" ? "Object record" : ageLabels[id]);
+}
+
 export function placeActivityEntries(activities, colorForTag) {
-  return activities.map(({ id, label, periods }, index) => ({
-    id, label: activityText(id, label), periods, color: colorForTag(id) ?? fallbackColors[index % fallbackColors.length],
+  return activities.map(({ id, label, periods }) => ({
+    id, label: activityText(id, label), periods, color: colorForTag(id) ?? terraceActivityColor(id, label),
   }));
 }
 
-export function createPlaceInsights(root, colorForTag) {
-  let attribute = "group";
-  function bar(parts, total) {
+export function createPlaceStackCharts(panel) {
+  const tooltip = node("span", null, "place-activity-tooltip");
+  tooltip.setAttribute("role", "tooltip");
+  tooltip.hidden = true;
+
+  function showActivityTooltip(segment, label) {
+    tooltip.textContent = label;
+    tooltip.hidden = false;
+    const { left, width, top, bottom } = segment.getBoundingClientRect();
+    const half = tooltip.offsetWidth / 2;
+    tooltip.style.left = `${Math.max(half + 4, Math.min(window.innerWidth - half - 4, left + width / 2))}px`;
+    tooltip.style.top = `${top > tooltip.offsetHeight + 10 ? top - tooltip.offsetHeight - 5 : bottom + 5}px`;
+  }
+
+  function bar(parts, total, width, intervals) {
     const track = node("div", null, "place-insight-bar");
-    track.setAttribute("aria-hidden", "true");
+    const fill = node("div", null, "place-insight-fill");
+    fill.style.width = `${width}%`;
+    track.style.setProperty("--stack-grid-step", `${100 / intervals}%`);
     for (const { count, color, label } of parts) {
       if (!count) continue;
       const segment = node("span");
       segment.style.width = `${count / total * 100}%`;
       segment.style.backgroundColor = color;
-      if (label) segment.title = `${label}: ${count}`;
-      track.append(segment);
+      segment.tabIndex = 0;
+      segment.setAttribute("aria-label", `${label}: ${count}`);
+      const show = () => showActivityTooltip(segment, label);
+      segment.addEventListener("pointerenter", show);
+      segment.addEventListener("focus", show);
+      segment.addEventListener("pointerleave", () => { if (document.activeElement !== segment) tooltip.hidden = true; });
+      segment.addEventListener("blur", () => { tooltip.hidden = true; });
+      fill.append(segment);
     }
+    track.append(fill);
     return track;
   }
-  function stackChart(labels, activities, counts, wide = false) {
-    const rows = node("ul", null, `place-stack-rows${wide ? " place-stack-comparison" : ""}`);
+  function stackChart(labels, activities, counts, totals, { percentAxis = false } = {}) {
+    const scale = percentAxis ? { max: 100, ticks: [0, 25, 50, 75, 100] } : activityCountScale(totals);
+    const widths = totals.map((count) => percentAxis ? (count ? 100 : 0) : count / scale.max * 100);
+    const rows = node("ul", null, "place-stack-rows");
     labels.forEach((label, index) => {
       const parts = activities.map((activity, i) => ({ ...activity, count: counts[index][i] }));
-      const count = sum(counts[index]);
+      const tagCount = sum(counts[index]);
       const row = node("li", null, "place-stack-row");
-      row.append(node("span", label), bar(parts, count || 1), node("b", count));
-      const links = wide && counts[index + 1] ? stackBoundaryLinks(counts[index], counts[index + 1]) : [];
+      const rowLabel = node("span", label);
+      rowLabel.title = label;
+      row.append(rowLabel, bar(parts, tagCount || 1, widths[index], scale.ticks.length - 1), node("b", totals[index]));
+      const links = counts[index + 1] ? stackBoundaryLinks(counts[index], counts[index + 1], widths.slice(index, index + 2)) : [];
       if (links.length) {
         const overlay = svgNode("svg", {
           class: "place-stack-links", viewBox: "0 0 100 1", preserveAspectRatio: "none", "aria-hidden": "true",
@@ -64,152 +131,121 @@ export function createPlaceInsights(root, colorForTag) {
         }
         row.append(overlay);
       }
-      row.title = parts.filter((part) => part.count).map((part) => `${part.label}: ${part.count}`).join(" · ");
-      row.setAttribute("aria-label", `${label}: ${row.title || ui("該当記録なし", "No records")}`);
+      const summary = parts.filter((part) => part.count).map((part) => `${part.label}: ${part.count}`).join(" · ");
+      row.setAttribute("aria-label", `${label} · ${ui(`${totals[index]}件`, `${totals[index]} records`)}${summary ? `: ${summary}` : ""}`);
       rows.append(row);
     });
-    const scale = node("div", null, "place-stack-scale");
-    for (const tick of [0, 25, 50, 75, 100]) scale.append(node("span", `${tick}%`));
-    const chart = node("div", null, wide ? "place-stack-comparison" : "");
-    chart.append(rows, scale);
+    const axis = node("div", null, "place-stack-scale");
+    for (const tick of scale.ticks) {
+      const label = percentAxis ? `${tick}%` : tick === scale.max ? ui(`${tick}件`, `${tick} rec.`) : tick;
+      const mark = node("span", label);
+      mark.style.left = `${tick / scale.max * 100}%`;
+      axis.append(mark);
+    }
+    const chart = node("div");
+    chart.append(rows, axis);
     return chart;
   }
+  panel.addEventListener("scroll", () => { tooltip.hidden = true; });
+  return { stackChart, tooltip };
+}
 
-  function legend(entries, className = "place-stack-key") {
-    const key = node("div", null, className);
-    for (const { label, color } of entries) {
-      const item = node("span", label);
-      item.style.setProperty("--activity-color", color);
-      key.append(item);
-    }
-    return key;
-  }
-
-  const colors = ["#4e9cf3", "#f39a4a", "#ac78ee"];
+export function createPlaceInsights(root, colorForTag) {
   const dotLanes = 3;
   const dotColumns = (count) => Math.ceil(count / dotLanes);
-  const groupLabels = {
-    B: ["男性（1人）", "Man alone"], G: ["女性（1人）", "Woman alone"],
-    BG: ["男性グループ", "Male group"], GG: ["女性グループ", "Female group"],
-    XG: ["男女混合グループ", "Mixed-gender group"], couple: ["カップル", "Couple"],
-    family: ["家族", "Family"], mixed_group: ["年齢・属性混合", "Mixed ages or attributes"],
-    unknown: ["不明", "Unknown"],
-  };
   const deckLabel = () => ui("テラス全体", "Whole terrace");
-  const placeLabel = () => ui("選択場所", "Selected place");
 
-  function dotBar(counts, maximumColumns) {
+  function dotBar({ deckTotal, localTotal, localActive }, maximumColumns, period) {
     const graph = node("div", null, "place-dot-bar");
     graph.style.setProperty("--dot-lanes", dotLanes);
     graph.style.setProperty("--dot-columns", maximumColumns);
     graph.setAttribute("aria-hidden", "true");
-    let index = 0;
-    counts.forEach((count, slot) => {
-      for (let i = 0; i < count; i++, index++) {
-        const dot = node("span");
-        dot.style.gridColumn = Math.floor(index / dotLanes) + 1;
-        dot.style.gridRow = dotLanes - index % dotLanes;
-        dot.style.backgroundColor = colors[slot];
-        graph.append(dot);
-      }
-    });
+    const highlighted = period === null ? 0 : localActive;
+    for (let index = 0; index < deckTotal; index++) {
+      const color = index < highlighted ? "active" : index < localTotal ? "local" : "terrace";
+      const dot = node("span", null, `place-dot-${color}`);
+      dot.style.gridColumn = Math.floor(index / dotLanes) + 1;
+      dot.style.gridRow = dotLanes - index % dotLanes;
+      graph.append(dot);
+    }
     return graph;
   }
 
-  function demographics(panel, records, local, period, place) {
-    const options = [
-      { key: "group", title: ui("グループ", "Group"), entries: Object.entries(groupLabels).map(([id, names]) => [id, ui(...names)]) },
-      { key: "gender", title: ui("性別", "Gender"), entries: Object.entries(genderLabels).map(([id, names]) => [id, ui(...names)]) },
-      { key: "age", title: ui("年齢区分", "Age group"), entries: Object.entries(ageLabels).map(([id, en]) => [id, ui(AGE_STYLES[id].label, en)]) },
-    ];
-    const rankings = new Map(options.map(({ key, entries }) => [
-      key, rankPlaceAttributes(records, local, key, entries.map(([id]) => id)),
-    ]));
-    const peerGroups = groupAttributePeers(records, place);
-    const peersByAttribute = new Map();
-    const maximumColumns = Math.max(1, ...[...rankings.values()].flatMap((rows) =>
-      rows.map(({ area }) => dotColumns(sum(area)))));
-    const controls = node("div", null, "place-attribute-switch");
-    controls.setAttribute("role", "group");
-    controls.setAttribute("aria-label", ui("人物属性の種類", "Person attribute type"));
-    const chart = node("div", null, "place-dot-chart");
-    const buttons = options.map(({ key, title }) => {
-      const button = node("button", title);
-      button.type = "button";
-      button.addEventListener("click", () => {
-        if (attribute === key) return;
-        attribute = key;
-        render();
-      });
-      return button;
-    });
-    function render() {
-      const { key, entries } = options.find(({ key }) => key === attribute);
-      buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(options[i].key === key)));
-      const labels = new Map(entries);
-      const ranking = rankings.get(key);
-      if (!peersByAttribute.has(key)) {
-        peersByAttribute.set(key, peerGroups.map((rows) => tallyPlaceAttributes(rows, key)));
-      }
-      const peers = peersByAttribute.get(key);
-      chart.replaceChildren();
-      if (!ranking.length) {
-        chart.append(node("p", ui("該当記録なし", "No records")));
-        return;
-      }
-      const periodLabel = COMPARISON_PERIODS[period];
-      const allLabel = ui("全時間", "All times");
-      const headers = node("div", null, "place-dot-cell place-dot-head");
-      const headings = node("div", null, "place-dot-shares");
-      headings.title = ui("同じ属性の件数：選択場所 ÷ テラス全体", "Same attribute: selected place / whole terrace");
-      headings.append(node("strong", periodLabel), node("strong", allLabel));
-      headers.append(node("strong", placeLabel()), headings);
-      chart.append(node("span"), headers);
-      for (const { id, deck, area } of ranking) {
-        const name = labels.get(id);
-        chart.append(node("span", name, "place-dot-label"));
-        const selectedCount = Math.min(area[period], deck[period]) || 0;
-        const cell = node("div", null, "place-dot-cell");
-        const breakdown = area.map((n, i) => `${COMPARISON_PERIODS[i]}: ${n}`).join(" / ");
-        const total = sum(deck);
-        const shares = node("div", null, "place-dot-shares");
-        const comparisons = [
-          [periodLabel, selectedCount, deck[period], peers.filter((peer) => peer[period].size).map((peer) => peer[period].get(id) ?? 0)],
-          [allLabel, sum(area), total, peers.map((peer) => sum(peer.map((slot) => slot.get(id) ?? 0)))],
-        ];
-        const descriptions = comparisons.map(([label, count, denominator, peerCounts]) => {
-          const ratio = denominator ? count / denominator : null;
-          const share = ratio === null ? "—" : percent.format(ratio);
-          const size = ratio >= 0.6 ? "is-major-share" : ratio >= 0.3 ? "is-high-share" : "";
-          const value = node("b", share, size);
-          value.title = `${label}: ${count}/${denominator} (${share})`;
-          if (ratio !== null && place) {
-            const { tone, rank, total: places } = placeShareTone(count, peerCounts);
-            value.style.setProperty("--share-whiteness", `${tone * 100}%`);
-            if (places > 1) value.title += ui(` · 場所別 ${rank}位/${places}か所`, ` · Place rank ${rank}/${places}`);
-          }
-          shares.append(value);
-          return value.title;
-        });
-        cell.title = `${name} · ${placeLabel()}: ${sum(area)} (${breakdown}) · ${placeLabel()} / ${deckLabel()}: ${descriptions.join(" / ")}`;
-        cell.setAttribute("role", "img");
-        cell.setAttribute("aria-label", cell.title);
-        cell.append(dotBar(area, maximumColumns), shares);
-        chart.append(cell);
-      }
+  function demographics(panel, records, local, period) {
+    const ranking = placeAttributeComparison(records, local, period);
+    if (!ranking.length) {
+      panel.append(node("p", ui("該当記録なし", "No records")));
+      return;
     }
-    controls.append(...buttons);
-    const heading = node("header", null, "place-attribute-heading");
-    const periodKey = legend(
-      COMPARISON_PERIODS.map((label, index) => ({ label, color: colors[index] })), "place-stack-key place-period-key",
-    );
-    periodKey.title = ui("選択場所の人物記録を時間帯で色分け", "Selected-place observations colored by time band");
-    heading.append(panel.querySelector("h3"), periodKey);
-    panel.append(heading, controls, chart);
-    render();
+    const maximumColumns = Math.max(1, ...ranking.map(({ deckTotal }) => dotColumns(deckTotal)));
+    const chart = node("div", null, "place-dot-chart");
+    const scope = period === null ? ui("全時間", "All times") : COMPARISON_PERIODS[period];
+    const comparisonKey = node("div", null, "place-dot-key");
+    comparisonKey.append(node("span", ui("テラス全体", "Whole terrace"), "place-dot-terrace"),
+      node("span", ui("選択場所", "Selected place"), "place-dot-local"));
+    if (period !== null) comparisonKey.append(node("span", ui("選択時間帯", "Selected time band"), "place-dot-active"));
+    const header = node("div", null, "place-attribute-header");
+    header.append(panel.querySelector("h3"), comparisonKey);
+    panel.append(header);
+    const heading = node("b", ui("対テラス比", "Share of terrace"), "place-dot-head");
+    heading.title = ui("同じ属性の件数：選択場所 ÷ テラス全体", "Same attribute: selected place / whole terrace");
+    chart.append(node("strong", scope, "place-dot-head"), heading);
+    for (const attribute of ranking) {
+      const { id, localTotal, localActive, deckTotal, deckActive } = attribute;
+      const name = id === "couple" ? ui("カップル", "Couple")
+        : ageLabels[id] ? placeAgeLabel(id) : ui(id, occupationLabels[id] ?? id);
+      const share = deckActive ? percent.format(localActive / deckActive) : "—";
+      const cell = node("div", null, "place-dot-cell");
+      const value = node("b", share);
+      const dots = dotBar(attribute, maximumColumns, period);
+      if (deckActive !== null) value.title = `${localActive}/${deckActive}`;
+      cell.append(dots, value);
+      const label = node("span", name, "place-dot-label");
+      const overview = ui(
+        `${name}：全時間のテラス全体 ${deckTotal}件、選択場所 ${localTotal}件`,
+        `${name}: all times, whole terrace ${deckTotal}, selected place ${localTotal} records`,
+      );
+      const details = period === null || deckActive === null ? overview : ui(
+        `${overview}／${scope}のテラス全体 ${deckActive}件、選択場所 ${localActive}件（${share}）`,
+        `${overview}; ${scope}: whole terrace ${deckActive}, selected place ${localActive} (${share})`,
+      );
+      cell.setAttribute("role", "img");
+      cell.setAttribute("aria-label", details);
+      dots.title = details;
+      chart.append(label, cell);
+    }
+
+    const gender = node("div", null, "place-gender-composition");
+    const { counts, total } = placePeopleComposition(local, period);
+    if (total) {
+      const parts = Object.entries(peopleKinds).map(([id, [ja, en]]) => ({
+        id, label: ui(ja, en), count: counts.get(id) ?? 0,
+      })).filter(({ count }) => count > 0);
+      const capacity = parts.some(({ id }) => id !== "female" && id !== "male") ? 18 : 20;
+      const slots = proportionalIconSlots(parts.map(({ count }) => count), capacity);
+      const icons = node("div", null, "place-people-icons");
+      icons.setAttribute("aria-hidden", "true");
+      const key = node("ul", null, "place-people-key");
+      parts.forEach(({ id, label, count }, index) => {
+        const name = `${label} ${percent.format(count / total)}`;
+        const icon = peopleIcon(id);
+        const item = node("li");
+        item.append(icon.cloneNode(true), name);
+        key.append(item);
+        for (let i = 0; i < slots[index]; i++) {
+          const cell = node("span", null, isSoloIcon(id) ? "is-solo" : null);
+          cell.title = name;
+          cell.append(icon.cloneNode(true));
+          icons.append(cell);
+        }
+      });
+      gender.append(icons, key);
+    }
+    panel.append(chart);
+    if (total) panel.append(gender);
   }
 
-  function show({ local, records, period, place }) {
+  function show({ local, records, period, placeName }) {
     const localSummary = summarizePlacePeriods(local), deckSummary = summarizePlacePeriods(records);
     const makePanel = (ja, en) => {
       const section = node("section", null, "place-insight-panel");
@@ -217,33 +253,21 @@ export function createPlaceInsights(root, colorForTag) {
       return section;
     };
     const activity = makePanel("行動", "Activity");
+    activity.classList.add("place-activity-panel");
     activity.setAttribute("data-place-connector", "activity");
+    const { stackChart, tooltip } = createPlaceStackCharts(activity);
     const activities = placeActivityEntries(deckSummary.activities, colorForTag);
-    const localById = new Map(localSummary.activities.map(({ id, periods }) => [id, periods]));
-    for (const slot of ["all", period]) {
-      const group = node("section", null, "place-stack-group");
-      group.append(node("h4", slot === "all" ? ui("全時間", "All times") : COMPARISON_PERIODS[slot]));
-      const countsFor = (periods) => slot === "all" ? (periods ? sum(periods) : 0) : periods?.[slot] ?? 0;
-      group.append(stackChart([deckLabel(), placeLabel()], activities, [
-        activities.map(({ periods }) => countsFor(periods)),
-        activities.map(({ id }) => countsFor(localById.get(id))),
-      ], true));
-      activity.append(group);
-    }
+    const { comparison, comparisonTotals, byPeriod, periodTotals } = placeActivityComparison(deckSummary, localSummary, period);
+    activity.append(node("h4", period === null ? ui("全時間", "All times") : COMPARISON_PERIODS[period]),
+      stackChart([deckLabel(), placeName], activities, comparison, comparisonTotals, { percentAxis: true }));
+    activity.append(node("h4", ui("時間帯別", "By time band")),
+      stackChart(COMPARISON_PERIODS, activities, byPeriod, periodTotals));
     const compare = makePanel("人物属性", "Person attributes");
     compare.setAttribute("data-place-connector", "attributes");
     compare.classList.add("place-attribute-panel");
-    demographics(compare, records, local, period, place);
-
-    const stacks = makePanel("行動内訳", "Activity breakdown");
-    stacks.setAttribute("data-place-connector", "breakdown");
-    const colorById = new Map(activities.map(({ id, color }) => [id, color]));
-    const localActivities = placeActivityEntries(localSummary.activities, (id) => colorById.get(id) ?? colorForTag(id));
-    const counts = COMPARISON_PERIODS.map((_, i) => localActivities.map(({ periods }) => periods[i]));
-    stacks.append(stackChart(COMPARISON_PERIODS, localActivities, counts));
-    const breakdown = node("div", null, "place-breakdown-column");
-    breakdown.append(stacks);
-    root.replaceChildren(activity, compare, breakdown);
+    demographics(compare, records, local, period);
+    activity.append(tooltip);
+    root.replaceChildren(activity, compare);
     root.hidden = false;
   }
   return { show, hide() { root.hidden = true; } };

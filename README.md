@@ -190,4 +190,6 @@ python -m http.server 8000
 
 タグや場所コードが未設定なら `[]`、感情・活動分類の結果がなければ `null` が返る。
 
+活動タグを「移動・行動・滞在」に整理する際は、[行動の上位分類ルール](backend/activity-classification-rules.md)を参照する。
+
 [日本語APIのレスポンス例（2026-10-23）](https://idzkmlbjcxhhneqbgcfy.supabase.co/functions/v1/public-route-history?date=2026-10-23)

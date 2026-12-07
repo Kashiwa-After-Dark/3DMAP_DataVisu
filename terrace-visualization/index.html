@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Kiwi+Maru&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=20261207-guide-overlay" />
+    <link rel="stylesheet" href="./style.css?v=20261208-deck-counts-layout" />
     <script type="importmap">
       {
         "imports": {
@@ -50,19 +50,24 @@
         <button type="button" data-map-view="sankey" aria-label="サンキー図" aria-pressed="false" data-tooltip="サンキー図"><i data-view-icon="git-fork"></i></button>
       </nav>
       </div>
+      <div class="deck-overview">
+        <dialog id="deck-overview-panel" aria-labelledby="deck-overview-title"></dialog>
+      </div>
       <section class="people-period-control" aria-label="観察の時間帯" hidden>
         <div class="deck-timeline">
           <button type="button" id="people-demo-pause" aria-label="時間帯の自動送りを一時停止" disabled><i data-period-icon="pause"></i></button>
-          <div class="deck-timeline-track" role="group" aria-label="表示する時間帯">
+          <div id="deck-timeline-track" class="deck-timeline-track" role="group" aria-label="表示する時間帯">
+            <div class="deck-timeline-periods">
+              <button type="button" data-people-period="0" aria-pressed="true"><span class="deck-timeline-count"></span><span class="deck-timeline-bins" aria-hidden="true"></span></button>
+              <button type="button" data-people-period="1" aria-pressed="false"><span class="deck-timeline-count"></span><span class="deck-timeline-bins" aria-hidden="true"></span></button>
+              <button type="button" data-people-period="2" aria-pressed="false"><span class="deck-timeline-count"></span><span class="deck-timeline-bins" aria-hidden="true"></span></button>
+            </div>
             <div class="deck-timeline-ticks" aria-hidden="true">
               <span>18</span><span>20</span><span>22</span><span>24</span>
             </div>
-            <div class="deck-timeline-periods">
-              <button type="button" data-people-period="0" aria-pressed="true"><span>18–20</span></button>
-              <button type="button" data-people-period="1" aria-pressed="false"><span>20–22</span></button>
-              <button type="button" data-people-period="2" aria-pressed="false"><span>22–24</span></button>
-            </div>
           </div>
+          <output class="deck-timeline-current" hidden></output>
+          <button type="button" id="deck-timeline-minimize" aria-label="タイムラインを最小化" aria-expanded="true" aria-controls="deck-timeline-track"><span aria-hidden="true"></span></button>
         </div>
       </section>
       <section id="terrace-sankey" aria-label="サンキー図" hidden>
@@ -87,7 +92,12 @@
           </div>
           <ul class="terrace-color-key terrace-feeling-legend" aria-label="感情の色凡例"></ul>
         </div>
-        <ul class="terrace-color-key terrace-activity-legend" aria-label="行動タグの色凡例"></ul>
+        <div class="terrace-2d-footer">
+          <div class="terrace-2d-controls">
+            <button type="button" id="map-all-time" aria-pressed="false">全時間</button>
+          </div>
+          <ul class="terrace-color-key terrace-activity-legend" aria-label="行動タグの色凡例"></ul>
+        </div>
         <div class="sankey-controls" role="group" aria-label="サンキー図の表示">
           <button type="button" id="sankey-all-time" aria-pressed="false">全時間</button>
           <button type="button" id="sankey-all-data" aria-pressed="false" title="デッキ以外も含めた調査記録を表示">すべてのデータ</button>
@@ -95,7 +105,7 @@
       </footer>
       <section id="terrace-compare" aria-labelledby="terrace-compare-title" hidden></section>
       <div id="terrace-place-insights" hidden></div>
-      <svg id="terrace-inspection-link" aria-hidden="true"><line></line><line></line><line></line><line></line><circle r="2.5"></circle></svg>
+      <svg id="terrace-inspection-link" aria-hidden="true"><line></line><line></line><line></line><circle r="2.5"></circle></svg>
       <section id="terrace-inspection" aria-label="観察記録の詳細" hidden>
         <div class="inspection-heading">
           <header>
@@ -183,7 +193,7 @@
       </button>
     </dialog>
     <script type="module">
-      import("./js/modelOnly.js?v=20261207-local-attributes").catch((error) => {
+      import("./js/modelOnly.js?v=20261208-deck-counts-layout").catch((error) => {
         console.error("Terrace startup failed", error);
         document.querySelector("#load-state").classList.add("is-error");
         document.querySelector("#load-title").textContent = "テラスを開けませんでした";
