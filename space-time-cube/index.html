@@ -9,7 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru&family=Ubuntu&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=20261124-compass-right2" />
+    <link rel="stylesheet" href="./style.css?v=range-minimal1" />
+    <style>#memo-list .memo-item.is-current { outline: 2px solid #72c7dc; outline-offset: -2px; }</style>
     <script type="importmap">
       {
         "imports": {
@@ -138,13 +139,23 @@
       ><span aria-hidden="true"></span></button>
       <aside class="timeline-instruments" aria-label="時刻と再生速度">
         <div class="instrument">
-          <div id="analog-clock" class="clock-dial" role="img" aria-label="タイムライン時刻">
-            <i class="clock-mark clock-mark--12">Ⅻ</i>
-            <i class="clock-mark clock-mark--3">Ⅲ</i>
-            <i class="clock-mark clock-mark--6">Ⅵ</i>
-            <i class="clock-mark clock-mark--9">Ⅸ</i>
-            <i class="clock-hand clock-hand--hour" data-clock-hour></i>
-            <i class="clock-hand clock-hand--minute" data-clock-minute></i>
+          <div id="clock-control">
+            <section id="range-clock" aria-label="開始・終了時刻" style="position:relative">
+              <button type="button" data-clock="reset" aria-label="時間範囲を18:00から24:00に戻す" title="時間範囲をリセット" style="position:absolute;right:0;bottom:calc(100% + 2px)">↺</button>
+              <div style="display:flex;align-items:center;justify-content:center;gap:.35rem">
+                <div style="display:grid;gap:.2rem">START
+                  <button type="button" data-clock="start" value="300" aria-label="開始時刻を5分進める">▲</button>
+                  <output id="clock-start" style="font-family:monospace">--:--</output>
+                  <button type="button" data-clock="start" value="-300" aria-label="開始時刻を5分戻す">▼</button>
+                </div>
+                <span aria-hidden="true">→</span>
+                <div style="display:grid;gap:.2rem">END
+                  <button type="button" data-clock="end" value="300" aria-label="終了時刻を5分進める">▲</button>
+                  <output id="clock-end" style="font-family:monospace">--:--</output>
+                  <button type="button" data-clock="end" value="-300" aria-label="終了時刻を5分戻す">▼</button>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
         <div class="instrument">
@@ -237,6 +248,6 @@
       </section>
     </main>
 
-    <script type="module" src="./js/screen-control/app.js?v=memo-selection1"></script>
+    <script type="module" src="./js/screen-control/app.js?v=range-hold4"></script>
   </body>
 </html>
