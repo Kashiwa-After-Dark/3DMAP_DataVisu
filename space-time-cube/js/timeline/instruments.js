@@ -2,12 +2,10 @@
  * ファイル概要: 時計、カメラ方角、再生速度の表示を更新する。
  */
 import * as THREE from "three";
+import { renderSegmentClock } from "./segment-clock.js";
 
 export function createTimelineInstruments({ clock, compassCard, speedEngine }) {
-  addFineTicks(clock, {
-    count: 24,
-    hiddenIndexes: new Set([0, 6, 12, 18]),
-  });
+  renderSegmentClock(clock, "--:--");
   addFineTicks(compassCard, { count: 24 });
   addFineTicks(speedEngine, {
     count: 15,
@@ -18,8 +16,6 @@ export function createTimelineInstruments({ clock, compassCard, speedEngine }) {
     majorIndexes: new Set([0, 2, 4, 6, 8, 10, 12, 14]),
   });
 
-  const hourHand = clock.querySelector("[data-clock-hour]");
-  const minuteHand = clock.querySelector("[data-clock-minute]");
   const forward = new THREE.Vector3();
   const speedNeedle = speedEngine.querySelector("[data-speed-engine-needle]");
   const speedReadout = speedEngine.querySelector("[data-speed-engine-readout]");
@@ -30,7 +26,6 @@ export function createTimelineInstruments({ clock, compassCard, speedEngine }) {
     timeZone: "Asia/Tokyo",
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
     hourCycle: "h23",
   });
 
@@ -38,11 +33,7 @@ export function createTimelineInstruments({ clock, compassCard, speedEngine }) {
     const values = Object.fromEntries(
       timeFormatter.formatToParts(timestamp).map(({ type, value }) => [type, value]),
     );
-    const hours = Number(values.hour) % 12;
-    const minutes = Number(values.minute);
-    const seconds = Number(values.second);
-    hourHand.style.transform = `rotate(${hours * 30 + minutes * 0.5}deg)`;
-    minuteHand.style.transform = `rotate(${minutes * 6 + seconds * 0.1}deg)`;
+    renderSegmentClock(clock, values.hour + ":" + values.minute);
   }
 
   function updateCompass(camera) {

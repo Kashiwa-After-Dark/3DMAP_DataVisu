@@ -2586,6 +2586,41 @@ body.is-hint-mode #hint-mode {
   gap: 8px;
   min-width: 0;
 }
+#clock-control {
+  width: 155px;
+}
+#range-clock {
+  border: 1px solid rgba(var(--map-blue-rgb), .68);
+  border-radius: 5px;
+  background: #081725;
+  color: var(--map-blue);
+}
+.segment-clock {
+  display: block;
+  width: 100%;
+  fill: #1a3647;
+}
+.segment-clock .is-lit {
+  fill: #89eaff;
+  filter: drop-shadow(0 0 1px rgba(137, 234, 255, .55));
+}
+#range-clock {
+  width: 155px;
+  padding: 6px;
+  text-align: center;
+  font-size: 12px;
+}
+#range-clock button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 20px;
+  cursor: pointer;
+}
+#range-clock output {
+  width: 54px;
+}
 .timeline__controls button {
   height: 34px;
   border: 1px solid rgba(var(--map-blue-rgb), 0.68);
@@ -3733,10 +3768,20 @@ body.smart-city-trial #scene {
   opacity: 0.82;
 }
 .smart-city-trial .timeline-instruments {
-  grid-template-columns: 60px 70px;
-  gap: 9px;
-  width: 139px;
+  grid-template-columns: 155px 70px;
+  gap: 12px;
+  width: max-content;
   align-items: end;
+}
+@media (min-width: 721px) {
+  .smart-city-trial .timeline:not(.is-minimized) {
+    left: 264px;
+  }
+}
+@media (max-width: 720px) {
+  .smart-city-trial .timeline:not(.is-minimized) {
+    left: 22px;
+  }
 }
 .smart-city-trial .clock-dial,
 .smart-city-trial .compass-dial,

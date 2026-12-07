@@ -19,13 +19,13 @@ import {
 import { PUBLIC_SURVEY_DATE, ROUTE_SOURCES } from "../../../backend/surveyConfig.js?v=20261025-01";
 import { createLegendFilter } from "../filters/filter-panel.js?v=20261124-tabs7";
 import { createTimePeriodFilter } from "../timeline/time-period-filter.js?v=20261024-01";
-import { createTimelineInstruments } from "../timeline/instruments.js?v=20261029-perf1";
+import { createTimelineInstruments } from "../timeline/instruments.js?v=segment-clock1";
 import { create2DMapController } from "./map-2d.js?v=20260809-31";
 import { createMemoTopDownView } from "../data-display/memo-top-down-view.js?v=20261117-orbit2";
 import { applyPerspectiveCameraConstraints } from "./camera.js?v=20260809-02";
 import { createCoordinateConnector } from "../data-display/coordinate-connector.js?v=20260726-02";
-import { createTimelineKeyboard } from "../timeline/timeline-keyboard.js?v=cube-mode1";
-import { createTimelineRange } from "../timeline/timeline-range.js?v=20260801-08";
+import { createTimelineKeyboard } from "../timeline/timeline-keyboard.js?v=segment-clock1";
+import { createTimelineRange } from "../timeline/timeline-range.js?v=range-hold4";
 import { createRouteSelection } from "../data-display/route-selection.js?v=20260801-04";
 import { createPanelStorage } from "../header-footer/panel-storage.js?v=20261123-card-deck-reset1";
 import { createTaskbarVisibility } from "../header-footer/taskbar-visibility.js?v=20260801-02";
@@ -466,6 +466,7 @@ async function loadGpx() {
   updateLapRouteTrail = createLapRouteTrail(gpxGroup, routeTracks, geoToWorld, timeToHeight);
   timeSlider.max = String(Math.round((timelineEnd - timelineStart) / 1000));
   timelineRange.setMax(Number(timeSlider.max));
+  timelineRange.configureWindow(0, Number(timeSlider.max));
   playbackScale = Number(timeSlider.max) / PLAYBACK_DURATION_SECONDS;
 
   addRouteLines();
@@ -1155,7 +1156,8 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
     curtainDepth.visible = curtain.visible;
   }
 
-  const filteredMemos = memoFilterCache.get();
+  const windowEnd = timelineStart + timelineRange.getWindowEnd() * 1000;
+  const filteredMemos = memoFilterCache.get().filter(({ time }) => time >= rangeStartTime && time <= windowEnd);
   if (activeMemo && !filteredMemos.includes(activeMemo)) {
     activeMemo = null;
     coordinateConnector.hide();
