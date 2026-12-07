@@ -1,6 +1,7 @@
 /** ファイル概要: テラスの観察記録をサンキー図の4段にまとめる。 */
 import { classifyImpression } from "../../backend/impressionClassifier.js";
 import { storedEmotionReview } from "../../backend/storedEmotion.js";
+import { terraceActivityColor } from "./terraceActivityPalette.js";
 
 export const SANKEY_STAGES = ["who", "action", "where", "feeling"];
 const PEOPLE = [
@@ -34,9 +35,6 @@ const EMOTION = [
   ["negative", "ネガティブ", "#85aedc"],
   ["unknown", "未記録・判定保留", "#8e969a"],
 ];
-const ACTIVITY_COLORS = ["#a9d4ac", "#c3d78f", "#81d6cd", "#90c1e6", "#a7b4db", "#b6a1db",
-  "#dbacde", "#d2a8b9", "#c3c3ad", "#e3ab73", "#dfaa8a", "#a6a7a8", "#ed896a", "#e16777"];
-
 const activityRank = ({ id, label }) => {
   if (/喧嘩|口論/u.test(label)) return ACTIVITY_ORDER.indexOf("口論");
   const rank = ACTIVITY_ORDER.indexOf(id);
@@ -199,7 +197,7 @@ export function sankeySavedFeelings(record) {
   });
 }
 
-const PERSON_OCCUPATIONS = [
+export const PERSON_OCCUPATIONS = [
   "アルバイト", "ガールズバー従業員", "客引き", "接客従事者", "教育関係者", "演奏者", "警備警察関連", "配送従事者",
 ];
 const PERSON_OTHER = ["不良", "住民", "家事従事者", "観光客"];
@@ -305,7 +303,7 @@ export function buildTerraceSankey(records, catalog, { includeAllPlaces = false,
         place?.color ?? "#a6a7a8", Number(placeRank(code)));
       const rank = activityRank(tag);
       const lane = tagLayout ? sankeyActivityLane(record, tag) : null;
-      const activity = put(1, tagLayout ? `${tag.id}/${lane}` : tag.id, tag.label, ACTIVITY_COLORS[rank],
+      const activity = put(1, tagLayout ? `${tag.id}/${lane}` : tag.id, tag.label, terraceActivityColor(tag.id, tag.label),
         tagLayout ? lane * 100 + rank : rank, { activityTag: tag.id, lane });
       const chain = [person, activity, location, end];
       const key = JSON.stringify(chain);

@@ -1,7 +1,7 @@
 /** Checks the fixed five-frame loops and the model-aligned activity grid. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { aggregateMesh, createMeshGrid, createActivityMosaic, isTerraceActivityArea } from "../js/activityMeshModel.js";
+import { aggregateMesh, createMeshGrid, createActivityMosaic, isGrayDeckCell, isTerraceActivityArea } from "../js/activityMeshModel.js";
 import { meshActivityCategories } from "../js/meshActivityCategories.js";
 import { buildMeshInspectionGroups } from "../js/meshInspectionGroups.js";
 import { localArrowPoses } from "../js/terrace2dRoutes.js";
@@ -151,4 +151,13 @@ test("the mesh refines saved categories and finds explicit untagged actions with
   assert.deepEqual(typed.activityCategories, [original]);
   assert.equal(meshActivityCategories({ activity: "\u6f14\u594f\u3092\u8074\u3044\u3066\u3044\u308b" })[0].id, "audience");
   assert.deepEqual(meshActivityCategories({ activity: "unknown" }), []);
+});
+test("the deck overview only treats uncolored cells outside the tint fringe as gray", () => {
+  const tinted = (index) => index === 4;
+  assert.equal(isGrayDeckCell(null, 4, 3, tinted), false);
+  assert.equal(isGrayDeckCell(12, 4, 3, tinted), false);
+  assert.equal(isGrayDeckCell(4, 4, 3, tinted), false);
+  for (const neighbor of [0, 5, 8]) assert.equal(isGrayDeckCell(neighbor, 4, 3, tinted), false);
+  assert.equal(isGrayDeckCell(3, 4, 3, tinted), true);
+  assert.equal(isGrayDeckCell(9, 4, 3, tinted), true);
 });

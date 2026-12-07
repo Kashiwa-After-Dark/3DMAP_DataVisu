@@ -1,8 +1,10 @@
 /** ファイル概要: 場所の特定、時間帯別の集計と真上カメラの焦点を確認する。 */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compactPersonLabel, groupAttributePeers, placeCodeForHit, placeShareTone, rankPlaceAttributes, splitPlaceRecords, stackBoundaryLinks, summarizePlaceDemographics, summarizePlacePeriods, tallyPlaceAttributes } from "../js/placeInsightModel.js";
+import { activityCountScale, compactPersonLabel, groupAttributePeers, placeActivityComparison, placeAttributeComparison, placeCodeForHit, placePeopleComposition, placeShareTone, proportionalIconSlots, rankPlaceAttributes, scopedPlaceAttributes, splitPlaceRecords, stackBoundaryLinks, summarizePlaceDemographics, summarizePlacePeriods, tallyPlaceAttributes } from "../js/placeInsightModel.js";
 import { selectTerraceObservations } from "../js/observationModel.js";
+import { summarizeDeckTimelineAttributes } from "../js/placeInsightModel.js";
+import { timelineObservationCounts } from "../js/periodPlayback.js";
 import { terrace2dPlaceCenter } from "../js/focused2dFrame.js";
 
 test("place share shades use relative rank and give tied counts the same treatment", () => {
@@ -46,6 +48,46 @@ test("stack links join cumulative boundaries across periods without duplicate or
   assert.deepEqual(stackBoundaryLinks([1, 1], [0, 2]), [[50, 0]]);
   assert.deepEqual(stackBoundaryLinks([1, 1], [0, 0]), []);
   assert.deepEqual(stackBoundaryLinks([1, 2, 3, 4], [2, 0, 0, 2]), [[10, 50], [60, 50]]);
+  assert.deepEqual(stackBoundaryLinks([1, 1], [1, 1], [100, 40]), [[50, 20]]);
+});
+
+test("activity bars use an integer record scale even when all counts are zero", () => {
+  assert.deepEqual(activityCountScale([1, 4, 3]), { max: 4, ticks: [0, 1, 2, 3, 4] });
+  assert.deepEqual(activityCountScale([191, 8]), { max: 200, ticks: [0, 50, 100, 150, 200] });
+  assert.deepEqual(activityCountScale([0, 0, 0]), { max: 1, ticks: [0, 1] });
+});
+
+test("deck totals agree with the timeline and each attribute dimension counts a record only once", () => {
+  const record = (time, period, fields) => ({ time: Date.parse(`2026-10-23T${time}:00+09:00`), period, ...fields });
+  const records = [
+    record("18:09", 0, { gender: "female", ageCodes: ["H", "U"] }),
+    record("18:22", 0, { isObject: true }),
+    record("20:00", 1, { ageCodes: ["H"] }),
+    record("17:59", -1, { gender: "male" }),
+  ];
+  const groups = summarizeDeckTimelineAttributes(records);
+  assert.deepEqual(groups.map(({ total }) => total), timelineObservationCounts(records).totals);
+  assert.deepEqual([...groups[0].gender], [["female", 1], ["object", 1]]);
+  assert.deepEqual([...groups[0].age], [["MX", 1], ["OBJ", 1]]);
+  assert.deepEqual([...groups[1].gender], [["unknown", 1]]);
+  assert.deepEqual(summarizePlacePeriods(records).totals, [1, 1, 0]);
+});
+
+test("attribute bars use half-hour slots and the activity bars retain two-hour groups", () => {
+  const at = (hour, minute, period, tags = []) => ({
+    time: Date.parse(`2026-10-23T${hour}:${minute}:00+09:00`), period, gender: "female", ageCodes: ["U"],
+    activityCategories: tags,
+  });
+  const talk = { id: "conversation", label: "Conversation" };
+  const rows = [at(18, 29, 0, [talk]), at(18, 30, 0, [talk]), at(20, "00", 1), at(23, 59, 2)];
+  const bins = summarizeDeckTimelineAttributes(rows, { minutes: 30 });
+  const grouped = [0, 4, 8].map((i) => bins.slice(i, i + 4).reduce((total, bin) => total + bin.total, 0));
+  assert.deepEqual(grouped, timelineObservationCounts(rows).totals);
+  assert.deepEqual(bins.map(({ total }) => total), [1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]);
+  assert.equal(bins[1].age.get("U"), 1);
+  const activity = summarizePlacePeriods(rows);
+  assert.deepEqual(activity.totals, grouped);
+  assert.deepEqual(activity.activities.find(({ id }) => id === talk.id).periods, [2, 0, 0]);
 });
 
 test("pins a definite place, without inventing a result for equally represented codes", () => {
@@ -88,6 +130,77 @@ test("active records come first without losing the remaining rows", () => {
   const { current, other } = splitPlaceRecords(rows, 1);
   assert.deepEqual(current.map(({ id }) => id), [1, 2]);
   assert.deepEqual(other.map(({ id }) => id), [0, 3]);
+  assert.deepEqual(splitPlaceRecords(rows, null), { current: rows, other: [] });
+});
+
+test("activity comparison switches the top rows while always keeping the three local time bands", () => {
+  const talk = { id: "conversation", label: "Conversation" };
+  const local = summarizePlacePeriods([0, 1, 1, 2].map((period) => ({ period, activityCategories: [talk] })));
+  const deck = summarizePlacePeriods([0, 0, 1, 1, 1, 2].map((period) => ({ period, activityCategories: [talk] })));
+  assert.deepEqual(placeActivityComparison(deck, local, 1), {
+    comparison: [[3], [2]], comparisonTotals: [3, 2], byPeriod: [[1], [2], [1]], periodTotals: [1, 2, 1],
+  });
+  assert.deepEqual(placeActivityComparison(deck, local, null), {
+    comparison: [[6], [4]], comparisonTotals: [6, 4], byPeriod: [[1], [2], [1]], periodTotals: [1, 2, 1],
+  });
+  const twoTags = summarizePlacePeriods([{ period: 1, activityCategories: [talk, { id: "move", label: "Movement" }] }]);
+  assert.deepEqual(placeActivityComparison(twoTags, twoTags, 1).comparison, [[1, 1], [1, 1]]);
+  assert.deepEqual(placeActivityComparison(twoTags, twoTags, 1).comparisonTotals, [1, 1]);
+});
+
+test("gender pictograms count people by saved group without splitting mixed groups", () => {
+  const rows = [
+    { period: 1, groupType: "GG", gender: "", count: 8 },
+    { period: 1, groupType: "BG", count: 4 },
+    { period: 1, groupType: "XG", count: 6 },
+    { period: 1, groupType: "couple", count: 2 },
+    { period: 1, groupType: "family", count: 3 },
+    { period: 1, groupType: "mixed_group", count: 7 },
+    { period: 1, gender: "female", count: 2 },
+    { period: 1, count: 5 },
+    { period: 1, gender: "female", count: null },
+    { period: 0, gender: "female", count: 10 },
+    { period: 1, isObject: true, count: 100 },
+  ];
+  assert.deepEqual(placePeopleComposition(rows, 1), {
+    counts: new Map([["female", 10], ["male", 4], ["mixed", 6], ["couple", 2], ["family", 3], ["mixed_group", 7], ["unknown", 5]]),
+    total: 37, missing: 1,
+  });
+  assert.equal(placePeopleComposition(rows, null).total, 47);
+});
+
+test("pictogram allocation fills one row without hiding small nonempty groups", () => {
+  assert.deepEqual(proportionalIconSlots([15, 5, 0]), [15, 5, 0]);
+  assert.deepEqual(proportionalIconSlots([500, 1, 0]), [19, 1, 0]);
+  assert.deepEqual(proportionalIconSlots([0, 0]), [0, 0]);
+});
+
+test("attribute comparison retains terrace totals for the overlay and limits percentages to the active scope", () => {
+  const local = [
+    { period: 0, ageCodes: ["U"] }, { period: 1, ageCodes: ["H"], personTags: ["演奏者"] },
+    { period: 2, ageCodes: ["H"] },
+  ];
+  const deck = [...local, { period: 1, ageCodes: ["U"] }, { period: 1, ageCodes: ["H"] }, { period: 1, ageCodes: ["C"] }];
+  assert.deepEqual(placeAttributeComparison(deck, local, 1), [
+    { id: "H", localTotal: 2, localActive: 1, deckTotal: 3, deckActive: 2 },
+    { id: "U", localTotal: 1, localActive: 0, deckTotal: 2, deckActive: null },
+    { id: "演奏者", localTotal: 1, localActive: 1, deckTotal: 1, deckActive: 1 },
+  ]);
+  assert.deepEqual(placeAttributeComparison(deck, local, null).map(({ id, deckActive }) => [id, deckActive]), [
+    ["H", 3], ["U", 2], ["演奏者", 1],
+  ]);
+});
+
+test("local attributes retain only age, saved occupations, and couples within the active time scope", () => {
+  const rows = [
+    { period: 0, ageCodes: ["U"], gender: "female", personTags: ["演奏者", "演奏者", "観光客"], groupType: "GG" },
+    { period: 1, ageCodes: ["H"], gender: "mixed", personTags: ["カップル"], groupType: "CP" },
+    { period: 1, isObject: true },
+  ];
+  assert.deepEqual(scopedPlaceAttributes(rows, 0), {
+    total: 1, gender: new Map([["female", 1]]), attributes: new Map([["U", 1], ["演奏者", 1]]),
+  });
+  assert.deepEqual([...scopedPlaceAttributes(rows, null).attributes], [["U", 1], ["H", 1], ["演奏者", 1], ["couple", 1]]);
 });
 
 test("gender and age are counted separately from the saved fields, not inferred from activity tags", () => {

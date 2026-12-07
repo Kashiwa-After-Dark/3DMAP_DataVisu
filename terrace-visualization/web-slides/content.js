@@ -13,10 +13,10 @@ const chapters = [
   {
     figure: "levels", prompt: "$ ./deck --section",
     ja: ["デッキとは", "デッキはどのような場所か",
-      "柏駅は大学の近くに位置する、柏市の中心的なターミナル駅である。東口の歩行者専用通路は「ダブルデッキ」と呼ばれる。本プロジェクトでは「デッキ」と記す。[1]",
+      "柏駅は大学の近くに位置する、柏市の中心的なターミナル駅である。\n東口の歩行者専用通路は「ダブルデッキ」と呼ばれている。\n本プロジェクトでは「デッキ」と記す。[1]",
       "デッキは、駅から周辺の商業施設へ向かう通路であり、待ち合わせや休憩で人が滞在する広場でもある。柏市まちづくり公社は「柏市の玄関口にふさわしい魅力ある憩いの空間づくり」[3]を掲げ、「KASHIWA W DECK」でデッキの活用を進めている。[1]"],
     en: ["What is the deck?", "What kind of place is the deck?",
-      "Kashiwa Station is a central transport hub for the city and is near the university. The pedestrian walkway at its East Exit is known as the Double Deck. This project calls it the deck. [1]",
+      "Kashiwa Station is a central transport hub for the city and is near the university.\nThe pedestrian walkway at its East Exit is known as the Double Deck.\nThis project calls it the deck. [1]",
       "The deck connects the station to nearby shops and serves as a plaza where people meet and take breaks. Through KASHIWA W DECK, the Kashiwa Urban Development Corporation works to make the deck an inviting public space at the city’s gateway. [1][3]"],
   },
   {
@@ -30,7 +30,7 @@ const chapters = [
     figure: "analysis", view: "3d", prompt: "$ ./results --view 3d",
     chart: { ja: ["青山とビックカメラの間｜スケボー／運動", "18–20時", "20–22時", "22–24時"], en: ["Skateboarding / exercise between Aoyama and Bic Camera", "18–20", "20–22", "22–24"], counts: [1, 3, 1] },
     guide: {
-      ja: ["デッキの空間と雰囲気を伝える。", "3Dモデルを使用して「感情」を文字で、特に印象に残った「行動」をGIFで表す。", "「場所」／「感情」\n➤ 分類した場所の範囲を見る。\n➤ 「感情」と印象に残っている「行動」を見る。", "時間ごとの観察者の印象を比較する。"],
+      ja: ["デッキの空間と雰囲気を伝える。", "3Dモデルを使用して「感情」を文字で、\n特に印象に残った「行動」をGIFで表す。", "「場所」／「感情」\n➤ 分類した場所の範囲を見る。\n➤ 「感情」と印象に残っている「行動」を見る。", "時間ごとの観察者の印象を比較する。"],
       en: ["Explore the setting and atmosphere of the deck.", "The 3D model uses text for feelings and animated figures for memorable activities.", "Places / Feelings\n➤ See the boundaries of the named areas.\n➤ See feelings and memorable activities.", "Compare the observers’ impressions across time bands."],
     },
     ja: ["3Dマップ", "通り抜ける床が、滑る場所にもなる",
@@ -44,8 +44,8 @@ const chapters = [
     figure: "analysis", view: "2d", prompt: "$ ./results --view 2d",
     chart: { ja: ["ベンチ｜20–22時の人物観察", "会話タグあり", "会話タグなし"], en: ["Bench · Person observations, 20–22", "Conversation tagged", "Conversation not tagged"], counts: [18, 12] },
     guide: {
-      ja: ["デッキを真上から見て、行動が記録された場所を読む画面である。", "地図をマスで区切り、記録された行動を色で表す。", "マスをクリックすると、時刻・人物・行動・印象の観察記録が開く。「人物属性」と「行動」で場所ごとの内訳を確認できる。", "凡例で色の意味を確かめ、時間帯や場所を切り替えて行動の分布を比べる。"],
-      en: ["See where activities were recorded from above.", "The map divides the deck into cells and uses color to show recorded activity.", "Click a cell to read its observations, including time, people, activities, and impressions. Use the People and Activity panels to explore the breakdown.", "Read the color legend, then compare activity across locations or time bands."],
+      ja: ["場所ごとに記録された行動を色で表す。", "地図をメッシュで区切り、記録された行動を色で表す。", "場所を選択\nその場所の「記録内容」「行動構成」「属性構成」\nの内訳を確認できる。", "色で時間ごとの行動の変化を確認する。\n内訳を見たいときは、場所を選ぶ。"],
+      en: ["Colors show the activities recorded at each place.", "A grid divides the map into cells. Color shows the recorded activity.", "Select a place\nSee its observations, activity mix, and person attributes.", "Compare colors across time bands to see changes in activity.\nSelect a place for a breakdown."],
     },
     ja: ["2Dマップ", "ベンチの周りに、会話が生まれる",
       "20–22時、ベンチの人物観察30件のうち18件（60%）に会話のタグが付いた。通過とは別の使われ方が記録されている。",
@@ -70,15 +70,39 @@ const chapters = [
   },
 ];
 
+const placeDetails = {
+  figure: "tutorial-details", view: "2d", prompt: "$ ./guide --view 2d --place",
+  ja: ["2Dマップ", "2D画面 ― 場所ごとに確認", "「記録内容」「行動構成」「属性構成」の内訳を確認する。"],
+  en: ["2D map", "2D map — Inspect a place", "Inspect the observations, activity mix, and person attributes for a selected place."],
+  panels: [
+    {
+      id: "records",
+      ja: ["記録", "選択した場所の観察記録を表示する。"],
+      en: ["Records", "See the observations for the selected place."],
+    },
+    {
+      id: "activity",
+      ja: ["行動", "選択した場所で記録された行動を見る。\n・デッキ全体の行動構成と比較\n・時間帯ごとの行動構成を比較"],
+      en: ["Activity", "See activities recorded at the selected place.\n• Compare with the whole deck\n• Compare across time bands"],
+    },
+    {
+      id: "attributes",
+      ja: ["人物属性", "性別やグループの内訳を見る。\n年代や学生などの属性ごとに、デッキ全体の同じ属性の記録のうち、選んだ場所が占める割合を確認する。"],
+      en: ["Person attributes", "See the gender and group breakdown.\nFor each age group or attribute such as student, see the share of the deck’s matching records found at this place."],
+    },
+  ],
+};
+
 export const slides = chapters.flatMap((chapter) => {
   if (chapter.figure !== "analysis") return [chapter];
   const { view, ja, en, guide } = chapter;
-  return [{
+  const tutorial = {
     figure: "tutorial", view, prompt: `$ ./guide --view ${view}`,
     ja: [ja[0], ({ "3d": "3D画面", "2d": "2D画面", sankey: "サンキー図" })[view], guide.ja[0]],
     en: [en[0], `How to read the ${en[0]}`, guide.en[0]],
     guideSections: { ja: guide.ja.slice(1), en: guide.en.slice(1) },
-  }, chapter];
+  };
+  return view === "2d" ? [tutorial, placeDetails, chapter] : [tutorial, chapter];
 });
 
 export const deckSources = [

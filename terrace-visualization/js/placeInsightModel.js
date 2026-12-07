@@ -1,5 +1,7 @@
 /** ファイル概要: 選択地点の人物観察を時間帯と行動タグで集計する。 */
 import { COMPARISON_PERIODS } from "./terraceComparisonModel.js?v=20261202-compare1";
+import { PERSON_OCCUPATIONS } from "./terraceSankeyModel.js?v=20261207-occupation-tags";
+import { eveningObservationBin } from "./periodPlayback.js?v=20261208-deck-intervals";
 
 export function placeCodeForHit(records) {
   const counts = new Map();
@@ -27,7 +29,7 @@ export function summarizePlacePeriods(records) {
   return { totals, activities: [...activities.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "ja")) };
 }
 
-export function stackBoundaryLinks(current, next) {
+export function stackBoundaryLinks(current, next, [fromWidth, toWidth] = [100, 100]) {
   const total = (row) => row.reduce((sum, count) => sum + count, 0);
   const fromTotal = total(current), toTotal = total(next);
   if (!fromTotal || !toTotal) return [];
@@ -38,15 +40,40 @@ export function stackBoundaryLinks(current, next) {
     to += next[i];
     if ((!current[i] && !current[i + 1]) || (!next[i] && !next[i + 1])) continue;
     if ((!from && !to) || (from === fromTotal && to === toTotal)) continue;
-    const x1 = from / fromTotal * 100, x2 = to / toTotal * 100;
+    const x1 = from / fromTotal * fromWidth, x2 = to / toTotal * toWidth;
     if (links.at(-1)?.[0] !== x1 || links.at(-1)?.[1] !== x2) links.push([x1, x2]);
   }
   return links;
 }
 
+export function activityCountScale(counts) {
+  const max = Math.max(0, ...counts);
+  if (!max) return { max: 1, ticks: [0, 1] };
+  const target = Math.max(1, max / 4);
+  const unit = 10 ** Math.floor(Math.log10(target));
+  const step = [1, 2, 5, 10].find((factor) => factor * unit >= target) * unit;
+  const intervals = Math.ceil(max / step);
+  return { max: intervals * step, ticks: Array.from({ length: intervals + 1 }, (_, i) => i * step) };
+}
+
+export function placeActivityComparison(deck, local, period) {
+  const localById = new Map(local.activities.map(({ id, periods }) => [id, periods]));
+  const counts = (slot, atPlace) => deck.activities.map(({ id, periods }) => {
+    const values = atPlace ? localById.get(id) : periods;
+    return slot === null ? values?.reduce((total, count) => total + count, 0) ?? 0 : values?.[slot] ?? 0;
+  });
+  return {
+    comparison: [counts(period, false), counts(period, true)],
+    comparisonTotals: [deck, local].map(({ totals }) => period === null
+      ? totals.reduce((total, count) => total + count, 0) : totals[period]),
+    byPeriod: COMPARISON_PERIODS.map((_, i) => counts(i, true)),
+    periodTotals: local.totals,
+  };
+}
+
 export function splitPlaceRecords(records, period) {
   const current = [], other = [];
-  for (const record of records) (record.period === period ? current : other).push(record);
+  for (const record of records) (period === null || record.period === period ? current : other).push(record);
   return { current, other };
 }
 
@@ -121,6 +148,73 @@ const AGE_BY_VALUE = new Map([
 const AGE_CODES = new Set(AGE_BY_VALUE.values());
 const GENDERS = new Set(["male", "female", "mixed"]);
 
+const PEOPLE_COMPOSITION_GROUPS = new Map([
+  ["G", "female"], ["GG", "female"], ["B", "male"], ["BG", "male"],
+  ["XG", "mixed"], ["CP", "couple"], ["couple", "couple"], ["FM", "family"], ["family", "family"],
+  ["MX", "mixed_group"], ["mixed_group", "mixed_group"],
+]);
+
+export function placePeopleComposition(records, period) {
+  const counts = new Map();
+  let total = 0, missing = 0;
+  for (const record of records) {
+    if (record.isObject || (period !== null && record.period !== period)) continue;
+    const count = Number(record.count);
+    if (!Number.isFinite(count) || count <= 0) {
+      missing++;
+      continue;
+    }
+    const group = PEOPLE_COMPOSITION_GROUPS.get(record.groupType)
+      ?? (GENDERS.has(record.gender) ? record.gender : "unknown");
+    counts.set(group, (counts.get(group) ?? 0) + count);
+    total += count;
+  }
+  return { counts, total, missing };
+}
+
+export function proportionalIconSlots(counts, capacity = 20) {
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  if (!total) return counts.map(() => 0);
+  const ideal = counts.map((count) => count / total * capacity);
+  // Keep small nonempty groups visible; the label still shows their exact share.
+  const slots = counts.map((count) => count > 0 ? 1 : 0);
+  for (let assigned = slots.reduce((sum, count) => sum + count, 0); assigned < capacity; assigned++) {
+    let index = counts.findIndex((count) => count > 0);
+    for (let i = index + 1; i < counts.length; i++) {
+      if (counts[i] > 0 && ideal[i] - slots[i] > ideal[index] - slots[index]) index = i;
+    }
+    slots[index]++;
+  }
+  return slots;
+}
+
+export function scopedPlaceAttributes(records, period) {
+  const people = records.filter((record) => !record.isObject && (period === null || record.period === period));
+  const { total, gender, age } = summarizePlaceDemographics(people);
+  const attributes = new Map(age);
+  for (const { personTags = [], groupType } of people) {
+    for (const occupation of new Set(personTags)) {
+      if (PERSON_OCCUPATIONS.includes(occupation)) attributes.set(occupation, (attributes.get(occupation) ?? 0) + 1);
+    }
+    if (["couple", "CP"].includes(groupType) || personTags.includes("カップル")) {
+      attributes.set("couple", (attributes.get("couple") ?? 0) + 1);
+    }
+  }
+  return { total, gender, attributes };
+}
+
+export function placeAttributeComparison(records, local, period) {
+  const place = scopedPlaceAttributes(local, null).attributes;
+  const active = period === null ? place : scopedPlaceAttributes(local, period).attributes;
+  const terraceAll = scopedPlaceAttributes(records, null).attributes;
+  const terrace = period === null ? terraceAll : scopedPlaceAttributes(records, period).attributes;
+  return [...place].sort((a, b) => b[1] - a[1]).map(([id, localTotal]) => ({
+    id, localTotal, localActive: active.get(id) ?? 0,
+    deckTotal: terraceAll.get(id) ?? 0,
+    deckActive: active.has(id) ? terrace.get(id) ?? 0 : null,
+  }));
+}
+
 export function summarizePlaceDemographics(records) {
   let total = 0;
   const gender = new Map(), age = new Map();
@@ -134,4 +228,21 @@ export function summarizePlaceDemographics(records) {
     age.set(ageKey, (age.get(ageKey) ?? 0) + 1);
   }
   return { total, gender, age };
+}
+
+export function summarizeDeckTimelineAttributes(records, { minutes = 120 } = {}) {
+  const groups = Array.from({ length: 360 / minutes }, () => []);
+  for (const record of records) {
+    const slot = minutes === 120 ? record.period : eveningObservationBin(record.time, record.period, minutes);
+    groups[slot]?.push(record);
+  }
+  return groups.map((rows) => {
+    const { total, gender, age } = summarizePlaceDemographics(rows);
+    const objects = rows.length - total;
+    if (objects) {
+      gender.set("object", objects);
+      age.set("OBJ", objects);
+    }
+    return { total: rows.length, gender, age };
+  });
 }
