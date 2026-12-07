@@ -30,12 +30,14 @@ test("person labels shorten groups and student combinations without changing the
   assert.equal(compactPersonLabel("女子高校生"), "女子高校生");
 });
 
-test("group ranking counts records by time and location, excluding objects", () => {
-  const local = [{ groupType: "GG", period: 1 }, { groupType: "B", period: 0, isObject: true }];
-  const records = [...local, { groupType: "GG", period: 2 }, { groupType: "B", period: 0 }];
+test("group ranking follows local records while keeping the terrace denominators", () => {
+  const local = [{ groupType: "GG", period: 1 }, { groupType: "GG", period: 2 },
+    { groupType: "B", period: 1 }, { groupType: "G", period: 0, isObject: true }];
+  const records = [...local, { groupType: "GG", period: 2 }, { groupType: "G", period: 0 },
+    ...Array.from({ length: 4 }, () => ({ groupType: "B", period: 0 }))];
   assert.deepEqual(rankPlaceAttributes(records, local, "group", ["B", "GG", "G"]), [
-    { id: "GG", deck: [0, 1, 1], area: [0, 1, 0] },
-    { id: "B", deck: [1, 0, 0], area: [0, 0, 0] },
+    { id: "GG", deck: [0, 1, 2], area: [0, 1, 1] },
+    { id: "B", deck: [4, 1, 0], area: [0, 1, 0] },
   ]);
 });
 

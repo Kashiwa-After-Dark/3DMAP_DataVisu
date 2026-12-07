@@ -5,8 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101815">
     <title>テラスの解説 | Kashiwa After Dark</title>
-    <link rel="stylesheet" href="./style.css?v=20261206-terminal">
-    <script type="module" src="./slides.js?v=20261206-terminal"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@400;500&display=swap">
+    <link rel="stylesheet" href="./style.css?v=20261207-demo-toggle">
+    <script type="module" src="./slides.js?v=20261207-demo-toggle"></script>
   </head>
   <body>
     <div class="standalone-actions">
@@ -17,24 +20,19 @@
       <a id="language-link" href="?lang=en" lang="en">EN</a>
     </div>
     <main id="deck">
-      <article class="slide" aria-labelledby="slide-title">
-        <div class="slide-copy">
-          <p class="chapter">01 / 調査の対象</p>
-          <h1 id="slide-title">柏駅前デッキの<br>人と場所</h1>
-          <p class="lead">柏駅周辺のうち、駅前デッキに焦点を当てた観察の可視化です。</p>
+      <article class="slide-page" aria-labelledby="slide-title">
+        <div class="slide">
+          <div class="slide-copy">
+            <p class="chapter">調査範囲</p>
+            <h1 id="slide-title">柏駅東口前のデッキに絞って観察を見る</h1>
+          </div>
         </div>
       </article>
       <noscript>スライドの切り替えにはJavaScriptが必要です。</noscript>
     </main>
-    <nav class="slide-navigation" aria-label="スライド操作">
-      <button id="previous" type="button" aria-label="前のスライド" title="前のスライド" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-      </button>
-      <output id="page-number" aria-live="polite">01 / 08</output>
-      <div id="pages" role="group" aria-label="スライド番号"></div>
-      <button id="next" type="button" aria-label="次のスライド" title="次のスライド" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-      </button>
-    </nav>
+    <div class="slide-progress">
+      <span id="page-marks" aria-hidden="true"></span>
+      <output id="page-number" aria-live="polite"></output>
+    </div>
   </body>
 </html>

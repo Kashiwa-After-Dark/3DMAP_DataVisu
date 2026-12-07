@@ -42,14 +42,23 @@ export function slideFigure(kind, en) {
     return svg(deckMap + activeZones + names, dots);
   }
   if (kind === "levels") return svg(`
-    <path d="M64 271H579M79 288H566" class="rails"/>
-    <path d="M95 173h431v19H95Z M485 192h24l58 79h-24Z" class="platform"/>
-    <path d="M122 84h130v89H122Z M407 108h102v65H407Z" class="building"/>
-    <path d="M121 195v74m119-74v74m205-74v74m58-63v63" class="rails"/>
-    ${text(187, 128, label(en, "駅", "Station"))}
-    ${text(338, 159, label(en, "デッキ", "Deck"), "accent")}
-    ${text(340, 315, label(en, "地上", "Street level"))}
-    <path d="M295 172h91" class="benches"/>`);
+    <path d="M46 283H596" class="terminal-axis"/>
+    <path d="M133 210v72m374-72v72" class="rails"/>
+    <path d="M62 192h517v17H62Z" class="platform"/>
+    <g fill="none" stroke="#acdfcb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="142" cy="120" r="8"/>
+      <path d="m140 131-10 24 13 13-10 21m-3-34-15 16-13 18m38-53 8 12 16 3m-26-15-17 11m45 23h55m-11-9 11 9-11 9"/>
+      <path d="M316 148v31m0-12h69m-64 0v24m60-24v24"/>
+      <circle cx="345" cy="131" r="7"/>
+      <path d="m343 140 2 23h14l4 25m-19-42 13 10 9-3"/>
+      <circle cx="470" cy="126" r="7"/>
+      <path d="m470 135 3 29-8 24m8-24 10 24m-12-47 16 11 11-4m-28-6-5 18"/>
+      <circle cx="488" cy="155" r="8"/><path d="M491 149l15-16m7-15v-17l15-5v18"/>
+    </g>
+    ${text(154, 92, label(en, "通過", "Passing through"), "accent")}
+    ${text(430, 92, label(en, "休憩・演奏", "Rest and performance"), "accent")}
+    ${text(320, 245, label(en, "駅前デッキ", "Elevated deck"))}
+    ${text(320, 311, label(en, "地上", "Street level"), "small")}`);
   if (kind === "record") return svg(`
     <path d="M86 145H551M100 260H540" class="rails"/>
     ${[["誰", "Who"], ["場所", "Where"], ["行動", "Action"], ["印象", "Impression"]].map(([ja, english], i) => {

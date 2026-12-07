@@ -67,7 +67,7 @@ export function createMapDisplay(canvas) {
   const modelCenter = new THREE.Vector3();
   const modelSize = new THREE.Vector3();
 
-  function loadModel(onLoaded) {
+  function loadModel(onLoaded, onError) {
     new GLTFLoader().load(
       new URL("../../../3Dmodel/Kashiwa_3Dmap.glb", import.meta.url).href,
       (gltf) => {
@@ -87,6 +87,7 @@ export function createMapDisplay(canvas) {
       undefined,
       (error) => {
         console.error(error);
+        onError?.(error);
       },
     );
   }
