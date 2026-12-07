@@ -133,7 +133,7 @@ try {
   await showStage("details", "人物の歩行経路と配置を準備中");
 
   function prepareOverhead() {
-    overheadReady ??= import("./terrace2dView.js?v=20261206-sankey-footer-controls").then(({ createTerrace2dView }) => {
+    overheadReady ??= import("./terrace2dView.js?v=20261207-local-attributes").then(({ createTerrace2dView }) => {
       overhead = createTerrace2dView(view, model, canvas, records, {
         catalog, onTrace: traceComparison,
       });

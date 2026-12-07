@@ -5,7 +5,7 @@ import { selectRingObservations } from "./ringInspectionModel.js";
 import { activityText, isEnglish, placeText, recordText, ui } from "./terraceLanguage.js?v=20261202-language1";
 import { COMPARISON_PERIODS } from "./terraceComparisonModel.js?v=20261202-compare1";
 import { compactPersonLabel, placeCodeForHit, splitPlaceRecords } from "./placeInsightModel.js?v=20261203-place-dots14";
-import { createPlaceInsights } from "./placeInsights.js?v=20261206-annotation-footer";
+import { createPlaceInsights } from "./placeInsights.js?v=20261207-local-attributes";
 
 const observationTime = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 

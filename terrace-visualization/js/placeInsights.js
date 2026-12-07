@@ -2,7 +2,7 @@
 import { activityText, ui } from "./terraceLanguage.js?v=20261202-language1";
 import { COMPARISON_PERIODS } from "./terraceComparisonModel.js?v=20261202-compare1";
 import { AGE_STYLES } from "../../backend/visualEncoding.js";
-import { groupAttributePeers, placeShareTone, rankPlaceAttributes, stackBoundaryLinks, summarizePlacePeriods, tallyPlaceAttributes } from "./placeInsightModel.js?v=20261203-place-dots14";
+import { groupAttributePeers, placeShareTone, rankPlaceAttributes, stackBoundaryLinks, summarizePlacePeriods, tallyPlaceAttributes } from "./placeInsightModel.js?v=20261207-local-attributes";
 
 const node = (type, text, className) => {
   const item = document.createElement(type);
@@ -85,11 +85,7 @@ export function createPlaceInsights(root, colorForTag) {
     return key;
   }
 
-  const colors = [
-    { base: "#aec8d4", selected: "#4e9cf3" },
-    { base: "#d3c590", selected: "#f39a4a" },
-    { base: "#ceacbf", selected: "#ac78ee" },
-  ];
+  const colors = ["#4e9cf3", "#f39a4a", "#ac78ee"];
   const dotLanes = 3;
   const dotColumns = (count) => Math.ceil(count / dotLanes);
   const groupLabels = {
@@ -102,19 +98,18 @@ export function createPlaceInsights(root, colorForTag) {
   const deckLabel = () => ui("テラス全体", "Whole terrace");
   const placeLabel = () => ui("選択場所", "Selected place");
 
-  function dotBar(counts, selected, maximumColumns) {
+  function dotBar(counts, maximumColumns) {
     const graph = node("div", null, "place-dot-bar");
     graph.style.setProperty("--dot-lanes", dotLanes);
     graph.style.setProperty("--dot-columns", maximumColumns);
     graph.setAttribute("aria-hidden", "true");
     let index = 0;
     counts.forEach((count, slot) => {
-      const { base, selected: accent } = colors[slot];
       for (let i = 0; i < count; i++, index++) {
         const dot = node("span");
         dot.style.gridColumn = Math.floor(index / dotLanes) + 1;
         dot.style.gridRow = dotLanes - index % dotLanes;
-        dot.style.backgroundColor = i < selected[slot] ? accent : base;
+        dot.style.backgroundColor = colors[slot];
         graph.append(dot);
       }
     });
@@ -133,7 +128,7 @@ export function createPlaceInsights(root, colorForTag) {
     const peerGroups = groupAttributePeers(records, place);
     const peersByAttribute = new Map();
     const maximumColumns = Math.max(1, ...[...rankings.values()].flatMap((rows) =>
-      rows.map(({ deck }) => dotColumns(sum(deck)))));
+      rows.map(({ area }) => dotColumns(sum(area)))));
     const controls = node("div", null, "place-attribute-switch");
     controls.setAttribute("role", "group");
     controls.setAttribute("aria-label", ui("人物属性の種類", "Person attribute type"));
@@ -168,14 +163,14 @@ export function createPlaceInsights(root, colorForTag) {
       const headings = node("div", null, "place-dot-shares");
       headings.title = ui("同じ属性の件数：選択場所 ÷ テラス全体", "Same attribute: selected place / whole terrace");
       headings.append(node("strong", periodLabel), node("strong", allLabel));
-      headers.append(node("strong", deckLabel()), headings);
+      headers.append(node("strong", placeLabel()), headings);
       chart.append(node("span"), headers);
       for (const { id, deck, area } of ranking) {
         const name = labels.get(id);
         chart.append(node("span", name, "place-dot-label"));
         const selectedCount = Math.min(area[period], deck[period]) || 0;
         const cell = node("div", null, "place-dot-cell");
-        const breakdown = deck.map((n, i) => `${COMPARISON_PERIODS[i]}: ${n}`).join(" / ");
+        const breakdown = area.map((n, i) => `${COMPARISON_PERIODS[i]}: ${n}`).join(" / ");
         const total = sum(deck);
         const shares = node("div", null, "place-dot-shares");
         const comparisons = [
@@ -196,22 +191,19 @@ export function createPlaceInsights(root, colorForTag) {
           shares.append(value);
           return value.title;
         });
-        cell.title = `${name} · ${deckLabel()}: ${total} (${breakdown}) · ${placeLabel()} / ${deckLabel()}: ${descriptions.join(" / ")}`;
+        cell.title = `${name} · ${placeLabel()}: ${sum(area)} (${breakdown}) · ${placeLabel()} / ${deckLabel()}: ${descriptions.join(" / ")}`;
         cell.setAttribute("role", "img");
         cell.setAttribute("aria-label", cell.title);
-        cell.append(dotBar(deck, area, maximumColumns), shares);
+        cell.append(dotBar(area, maximumColumns), shares);
         chart.append(cell);
       }
     }
     controls.append(...buttons);
     const heading = node("header", null, "place-attribute-heading");
     const periodKey = legend(
-      COMPARISON_PERIODS.map((label, index) => {
-        const { base, selected } = colors[index];
-        return { label, color: `linear-gradient(to right, ${base} 50%, ${selected} 50%)` };
-      }), "place-stack-key place-period-key",
+      COMPARISON_PERIODS.map((label, index) => ({ label, color: colors[index] })), "place-stack-key place-period-key",
     );
-    periodKey.title = ui("淡い色：テラス全体のベース／濃い色：選択場所", "Muted colors: terrace base / vivid colors: selected place");
+    periodKey.title = ui("選択場所の人物記録を時間帯で色分け", "Selected-place observations colored by time band");
     heading.append(panel.querySelector("h3"), periodKey);
     panel.append(heading, controls, chart);
     render();

@@ -108,10 +108,11 @@ export function placeShareTone(count, peers) {
 
 export function rankPlaceAttributes(records, local, key, ids) {
   const deck = tallyPlaceAttributes(records, key), area = tallyPlaceAttributes(local, key);
+  const total = (counts) => counts.reduce((sum, count) => sum + count, 0);
   return ids.map((id) => ({
     id, deck: deck.map((period) => period.get(id) ?? 0), area: area.map((period) => period.get(id) ?? 0),
-  })).filter((row) => [...row.deck, ...row.area].some(Boolean))
-    .sort((a, b) => b.deck.reduce((sum, count) => sum + count, 0) - a.deck.reduce((sum, count) => sum + count, 0));
+  })).filter(({ area }) => area.some(Boolean))
+    .sort((a, b) => total(b.area) - total(a.area));
 }
 
 const AGE_BY_VALUE = new Map([

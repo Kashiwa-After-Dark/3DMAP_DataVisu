@@ -2,11 +2,11 @@
 import { createActivityMeshLayer } from "./activityMeshLayer.js?v=20261206-annotation-footer";
 import { createTerraceTopAppearance } from "./terraceTopAppearance.js?v=20261123-tag-dial1";
 import { TERRACE_MESH_PROJECT } from "./config.js?v=20261123-deck-grid1";
-import { bindTerraceInspection } from "./terraceInspection.js?v=20261206-annotation-footer";
+import { bindTerraceInspection } from "./terraceInspection.js?v=20261207-local-attributes";
 import { activityText, ui } from "./terraceLanguage.js?v=20261202-language1";
 import { bindTerraceComparison } from "./terraceComparison.js?v=20261203-place-charts1";
 import { summarizePlacePeriods } from "./placeInsightModel.js?v=20261203-place-dots14";
-import { placeActivityEntries } from "./placeInsights.js?v=20261206-annotation-footer";
+import { placeActivityEntries } from "./placeInsights.js?v=20261207-local-attributes";
 import { renderColorKey } from "./terraceFooter.js?v=20261206-sankey-footer-controls";
 
 export function createTerrace2dView(view, model, canvas, records, { catalog, onTrace }) {

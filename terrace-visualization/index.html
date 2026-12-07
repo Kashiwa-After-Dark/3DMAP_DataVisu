@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Kiwi+Maru&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=20261206-guide-language" />
+    <link rel="stylesheet" href="./style.css?v=20261207-guide-overlay" />
     <script type="importmap">
       {
         "imports": {
@@ -183,7 +183,7 @@
       </button>
     </dialog>
     <script type="module">
-      import("./js/modelOnly.js?v=20261206-slide-overlay").catch((error) => {
+      import("./js/modelOnly.js?v=20261207-local-attributes").catch((error) => {
         console.error("Terrace startup failed", error);
         document.querySelector("#load-state").classList.add("is-error");
         document.querySelector("#load-title").textContent = "テラスを開けませんでした";

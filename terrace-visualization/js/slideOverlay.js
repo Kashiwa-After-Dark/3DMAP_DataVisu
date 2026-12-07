@@ -30,7 +30,7 @@ export function bindSlideOverlay(trigger, { getParams, onVisibility, onSelectVie
   close.addEventListener("click", () => dialog.close());
   dialog.addEventListener("keydown", (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
-        !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     frame?.contentWindow?.postMessage({ type: "terrace-slide-key", key: event.key }, location.origin);
   });
