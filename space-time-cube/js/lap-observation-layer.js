@@ -6,6 +6,17 @@ const LAP_FADE_MS = 600;
 const SEGMENT_LENGTH = 25;
 const MAX_ROUTE_DISTANCE = 15;
 
+export function recordedPeopleCount(record) {
+  if (record.recordType !== "people" || record.inputFormat !== "field_csv") return null;
+  const value = record.countMin;
+  if (typeof value !== "number" && (typeof value !== "string" || !/^\d+$/.test(value.trim()))) return null;
+  const count = Number(value);
+  if (!Number.isSafeInteger(count) || count < 0) return null;
+  return record.countOver30 ? Math.max(30, count) : count;
+}
+
+const sumPeople = (records) => records.reduce((sum, record) => sum + record.count, 0);
+
 export function nextLapPlaybackStep(current, elapsedPosition, end) {
   const lapSeconds = LAP_MS / 1000;
   const boundary = (Math.floor(current / lapSeconds) + 1) * lapSeconds;
@@ -13,7 +24,7 @@ export function nextLapPlaybackStep(current, elapsedPosition, end) {
   return elapsedPosition >= next ? next : null;
 }
 
-export function createLapObservationLayer({ parent, tracks, memos, project, start, end, heightForTime }) {
+export function createLapObservationLayer({ parent, tracks, memos, project, start, end, heightForTime, getCount }) {
   const group = new THREE.Group();
   group.visible = false;
   parent.add(group);
@@ -25,16 +36,26 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
   });
   const route = routeSegments(routeFootprint(tracks, project, start), SEGMENT_LENGTH);
   const placements = new Map();
+  const knownIds = new Set();
   for (const memo of memos) {
     if (!memo.hasLocation || Math.abs(memo.lat) > 90 || Math.abs(memo.lon) > 180 ||
         memo.time < start || memo.time >= end) continue;
     const point = project(memo);
+    const count = getCount(memo);
+    const duplicate = memo.id != null && knownIds.has(memo.id);
+    if (memo.id != null) knownIds.add(memo.id);
     placements.set(memo, {
-      memo, point, lap: Math.floor((memo.time - start) / LAP_MS),
+      memo, point, count, duplicate, lap: Math.floor((memo.time - start) / LAP_MS),
       location: locateSection(point, route, MAX_ROUTE_DISTANCE),
     });
   }
+  const baseline = aggregateBands([...placements.values()]
+    .filter(({ count, duplicate }) => count > 0 && !duplicate)
+    .map((placement) => ({ ...placement, category: "all" })));
+  const maximum = Math.max(1, ...baseline.flatMap((run) => run.map(({ records }) => sumPeople(records))));
+  const widthPerPerson = SEGMENT_LENGTH * .60 / maximum;
   const dotGeometry = new THREE.SphereGeometry(1.7, 10, 8);
+  const zeroGeometry = new THREE.TorusGeometry(1.7, .32, 6, 14);
   let previous = [];
   let previousColors = [];
   const arrivals = new Map();
@@ -53,7 +74,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     if (!group.visible) return [];
     const records = selected.flatMap((memo) => {
       const placement = placements.get(memo);
-      if (!placement) return [];
+      if (!placement || placement.duplicate) return [];
       const { id, color } = getVisual(memo);
       return [{ ...placement, category: id, color }];
     });
@@ -70,22 +91,18 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     previous = records.map(({ memo }) => memo);
     previousColors = records.map(({ category, color }) => [category, color]);
     for (const mesh of group.children) {
-      if (mesh.geometry !== dotGeometry) mesh.geometry.dispose();
+      if (mesh.geometry !== dotGeometry && mesh.geometry !== zeroGeometry) mesh.geometry.dispose();
       mesh.userData.highlight?.dispose();
     }
     group.clear();
     for (const entry of materials.values()) entry.dispose();
     materials.clear();
 
-    const runs = aggregateBands(records);
-    const baseline = aggregateBands([...placements.values()].map((placement) => ({
-      ...placement, category: getVisual(placement.memo).id,
-    })));
-    const maximum = Math.max(1, ...baseline.flatMap((run) => run.map(({ records }) => records.length)));
+    const runs = aggregateBands(records.filter(({ count }) => count > 0));
     for (const run of runs) {
       const first = run[0].records[0];
       const levels = run.map(({ lap, records }) => ({
-        y: lapHeight(lap), width: SEGMENT_LENGTH * .45 * records.length / maximum,
+        y: lapHeight(lap), width: widthPerPerson * sumPeople(records),
       }));
       const bottom = levels[0];
       const top = levels.at(-1);
@@ -99,8 +116,8 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       group.add(mesh);
     }
     for (const record of records) {
-      if (record.location) continue;
-      const dot = new THREE.Mesh(dotGeometry, material(record.color));
+      if (record.location && record.count > 0) continue;
+      const dot = new THREE.Mesh(record.count === 0 ? zeroGeometry : dotGeometry, material(record.color));
       dot.position.set(record.point.x, lapHeight(record.lap), record.point.z);
       dot.userData.memo = record.memo;
       group.add(dot);

@@ -38,7 +38,8 @@ import { createStationFlowView } from "../movement-visualization/station-flow-vi
 import { createViewToggle } from "./view-mode.js";
 import { formatTime } from "../shared/formatters.js";
 import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
-import { createLapObservationLayer, nextLapPlaybackStep } from "../lap-observation-layer.js?v=lap-fade1";
+import { fetchPublicRouteHistory } from "../../../backend/publicRouteApi.js?v=20261029-db1";
+import { createLapObservationLayer, nextLapPlaybackStep, recordedPeopleCount } from "../lap-observation-layer.js?v=lap-count-width1";
 import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
 import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=filter-deck1";
@@ -48,7 +49,13 @@ import { createMemoFilterCache } from "../data-display/memo-filter-cache.js?v=20
 import { createPlaybackCadence } from "../timeline/playback-cadence.js?v=20261029-perf1";
 import { getMapPixelRatio } from "./render-quality.js?v=20261029-perf1";
 
-const initialDataset = await loadRouteDataset(ROUTE_SOURCES);
+const [initialDataset, recordedCounts] = await Promise.all([
+  loadRouteDataset(ROUTE_SOURCES),
+  fetchPublicRouteHistory().then(({ memos }) => new Map(memos
+    .filter((record) => record.observationId != null)
+    .map((record) => [record.observationId, recordedPeopleCount(record)])))
+    .catch(() => new Map()),
+]);
 const GPX_FILES = initialDataset.sources;
 const canvas = document.querySelector("#scene");
 const view3dButton = document.querySelector("#view-3d");
@@ -265,6 +272,7 @@ for (const [id, compare] of [["cube-overview", false], ["cube-fieldwork", true]]
     if (lapMode === compare) return;
     if (isPlaying) stopPlayback();
     lapMode = compare;
+    document.querySelector("#lap-count-guide").hidden = !compare;
     conventionalMarkers.visible = !compare;
     lapLayer?.setVisible(compare);
     for (const [key, selected] of [["cube-overview", !compare], ["cube-fieldwork", compare]]) {
@@ -449,6 +457,7 @@ async function loadGpx() {
   lapLayer = createLapObservationLayer({
     parent: gpxGroup, tracks: routeTracks, memos: memoPoints, project: geoToWorld,
     start: timelineStart, end: timelineEnd, heightForTime: timeToHeight,
+    getCount: (memo) => recordedCounts.get(memo.id) ?? null,
   });
   lapLayer.setVisible(lapMode);
   timeSlider.max = String(Math.round((timelineEnd - timelineStart) / 1000));
