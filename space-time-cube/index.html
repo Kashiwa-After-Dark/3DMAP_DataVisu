@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru&family=Ubuntu&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=clock-reset-design1" />
+    <link rel="stylesheet" href="./style.css?v=timeline-compact-padding1" />
     <style>#memo-list .memo-item.is-current { outline: 2px solid #72c7dc; outline-offset: -2px; }</style>
     <script type="importmap">
       {
@@ -144,17 +144,21 @@
           </div>
         </div>
       </aside>
-      <section class="timeline" aria-label="時間操作">
         <button
           id="timeline-minimize"
-          class="timeline-minimize"
+          class="timeline-tab"
           type="button"
-          aria-label="タイムラインを最小化"
+          aria-label="タイムラインを収納"
           aria-expanded="true"
-          title="最小化"
+          aria-controls="timeline-content"
+          title="タイムラインを収納"
         >
-          <span aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
         </button>
+      <section id="timeline-content" class="timeline" aria-label="時間操作">
         <header class="timeline__header">
           <div>
             <span>TIMELINE</span>
@@ -226,6 +230,6 @@
       </section>
     </main>
 
-    <script type="module" src="./js/screen-control/app.js?v=white-time-frame1"></script>
+    <script type="module" src="./js/screen-control/app.js?v=lap-fade1"></script>
   </body>
 </html>

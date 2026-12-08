@@ -2,8 +2,16 @@ import * as THREE from "three";
 import { aggregateBands, bandVertices, locateSection, routeFootprint, routeSegments } from "./fieldwork-bands.js";
 
 const LAP_MS = 30 * 60 * 1000;
+const LAP_FADE_MS = 600;
 const SEGMENT_LENGTH = 25;
 const MAX_ROUTE_DISTANCE = 15;
+
+export function nextLapPlaybackStep(current, elapsedPosition, end) {
+  const lapSeconds = LAP_MS / 1000;
+  const boundary = (Math.floor(current / lapSeconds) + 1) * lapSeconds;
+  const next = Math.min(boundary, end);
+  return elapsedPosition >= next ? next : null;
+}
 
 export function createLapObservationLayer({ parent, tracks, memos, project, start, end, heightForTime }) {
   const group = new THREE.Group();
@@ -53,7 +61,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     if (playbackFrame !== null) {
       const seen = new Set(previous);
       for (const { memo } of records) {
-        if (!seen.has(memo)) arrivals.set(memo, playbackFrame + 420);
+        if (!seen.has(memo)) arrivals.set(memo, playbackFrame + LAP_FADE_MS);
       }
     }
     if (records.length === previous.length && records.every((record, i) =>
@@ -165,8 +173,13 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       const { memo, levels, highlight } = mesh.userData;
       if (!arrivals.size && !highlight) continue;
       let until = memo ? arrivals.get(memo) ?? 0 : 0;
+      let hasEarlierRecords = false;
       for (const level of levels ?? []) {
-        for (const record of level.records) until = Math.max(until, arrivals.get(record.memo) ?? 0);
+        for (const record of level.records) {
+          const arrival = arrivals.get(record.memo) ?? 0;
+          until = Math.max(until, arrival);
+          if (!arrival) hasEarlierRecords = true;
+        }
       }
       if (until <= now) {
         if (highlight) {
@@ -181,13 +194,11 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
         mesh.userData.highlight = mesh.material.clone();
         mesh.material = mesh.userData.highlight;
       }
-      const strength = (until - now) / 420;
-      mesh.material.opacity = .58 + .37 * strength;
-      mesh.material.color.copy(mesh.userData.baseMaterial.color).lerp(white, .28 * strength);
+      const progress = THREE.MathUtils.clamp(1 - (until - now) / LAP_FADE_MS, 0, 1);
+      const eased = progress * progress * (3 - 2 * progress);
+      mesh.material.opacity = hasEarlierRecords ? .58 : .58 * (.12 + .88 * eased);
     }
   }
-
-  const white = new THREE.Color(0xffffff);
 
   function pick(raycaster) {
     if (!group.visible) return null;
@@ -203,5 +214,10 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       closest.find(({ memo }) => memo === selectedMemo)?.memo ?? null;
   }
 
-  return { setVisible(visible) { group.visible = visible; arrivals.clear(); drawSelection(); }, setSelected, update, animate, pick };
+  function hasReachedLap(memo, time) {
+    const placement = placements.get(memo);
+    return placement !== undefined && start + placement.lap * LAP_MS <= time;
+  }
+
+  return { setVisible(visible) { group.visible = visible; arrivals.clear(); drawSelection(); }, setSelected, update, animate, pick, hasReachedLap };
 }

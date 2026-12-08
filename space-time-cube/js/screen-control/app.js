@@ -28,7 +28,7 @@ import { createTimelineRange } from "../timeline/timeline-range.js?v=range-hold4
 import { createRouteSelection } from "../data-display/route-selection.js?v=20260801-04";
 import { createPanelStorage } from "../header-footer/panel-storage.js?v=20261123-card-deck-reset1";
 import { createTaskbarVisibility } from "../header-footer/taskbar-visibility.js?v=20260801-02";
-import { createHintMode } from "../hint-mode/hint-mode.js?v=speed-dial1";
+import { createHintMode } from "../hint-mode/hint-mode.js?v=timeline-tab1";
 import { createToolbarMenus } from "../header-footer/toolbar-menus.js?v=20261124-language1";
 import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=gen-color1";
 import { createImpressionVolume } from "../impression-visualization/impression-volume.js?v=20261029-perf1";
@@ -38,8 +38,7 @@ import { createStationFlowView } from "../movement-visualization/station-flow-vi
 import { createViewToggle } from "./view-mode.js";
 import { formatTime } from "../shared/formatters.js";
 import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
-import { createLapObservationLayer } from "../lap-observation-layer.js?v=filter-deck1";
-import { createLapRouteTrail } from "../lap-route-trail.js?v=2";
+import { createLapObservationLayer, nextLapPlaybackStep } from "../lap-observation-layer.js?v=lap-fade1";
 import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
 import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=filter-deck1";
@@ -112,9 +111,6 @@ const conventionalMarkers = new THREE.Group();
 gpxGroup.add(conventionalMarkers);
 let lapLayer = null;
 let lapMode = false;
-let lapTrailStartedAt = 0;
-let lapTrailEnd = null;
-let updateLapRouteTrail = null;
 let memosBySource = new Map();
 let activeMemo = null;
 let hoveredMemo = null;
@@ -132,9 +128,6 @@ let playbackStopOffset = 0;
 let isPlaying = false;
 let playbackEnded = false;
 let returnToDefaultViewOnPlay = false;
-let timelineTransition = null;
-let timelineDragState = null;
-const timelineDragOffset = { x: 0, y: 0 };
 let timelineStart = 0;
 let timelineEnd = 0;
 let playbackScale = 1;
@@ -247,11 +240,7 @@ loadModel(() => {
 
 playToggle.addEventListener("click", togglePlayback);
 siteResetButton.addEventListener("click", () => window.location.reload());
-timelineMinimize.addEventListener("click", toggleTimelineMinimized);
-timelinePanel.addEventListener("pointerdown", startTimelineDrag);
-timelinePanel.addEventListener("pointermove", moveTimelineDrag);
-timelinePanel.addEventListener("pointerup", endTimelineDrag);
-timelinePanel.addEventListener("pointercancel", endTimelineDrag);
+timelineMinimize.addEventListener("click", toggleTimelineStorage);
 createTimelineKeyboard({
   getCurrentSeconds: () => Number(timeSlider.value),
   getMaxSeconds: () => Number(timeSlider.max),
@@ -274,9 +263,8 @@ animate();
 for (const [id, compare] of [["cube-overview", false], ["cube-fieldwork", true]]) {
   document.getElementById(id)?.addEventListener("click", () => {
     if (lapMode === compare) return;
+    if (isPlaying) stopPlayback();
     lapMode = compare;
-    lapTrailStartedAt = performance.now();
-    lapTrailEnd = null;
     conventionalMarkers.visible = !compare;
     lapLayer?.setVisible(compare);
     for (const [key, selected] of [["cube-overview", !compare], ["cube-fieldwork", compare]]) {
@@ -284,7 +272,13 @@ for (const [id, compare] of [["cube-overview", false], ["cube-fieldwork", true]]
       button.classList.toggle("is-active", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
-    if (lapLayer) updateTimeline(Number(timeSlider.value), { refreshOnly: true });
+    if (lapLayer && compare && !playToggle.disabled) {
+      const start = timelineRange.resetPlayback();
+      startPlayback({ preserveView: true });
+      updateTimeline(start, { playback: true });
+    } else if (lapLayer) {
+      updateTimeline(Number(timeSlider.value), { refreshOnly: true });
+    }
   });
 }
 
@@ -457,7 +451,6 @@ async function loadGpx() {
     start: timelineStart, end: timelineEnd, heightForTime: timeToHeight,
   });
   lapLayer.setVisible(lapMode);
-  updateLapRouteTrail = createLapRouteTrail(gpxGroup, routeTracks, geoToWorld, timeToHeight);
   timeSlider.max = String(Math.round((timelineEnd - timelineStart) / 1000));
   timelineRange.setMax(Number(timeSlider.max));
   timelineRange.configureWindow(0, Number(timeSlider.max));
@@ -520,9 +513,15 @@ async function loadGpx() {
   renderTimelineMarkers();
   updateCameraVisualDensity();
   focusCameraOnRoute();
-  updateTimeline(0);
+  if (!lapMode) updateTimeline(0);
   playToggle.disabled = false;
-  togglePlayback();
+  if (lapMode) {
+    const start = timelineRange.resetPlayback();
+    startPlayback({ preserveView: true });
+    updateTimeline(start, { playback: true });
+  } else {
+    togglePlayback();
+  }
 }
 
 function addRouteLines() {
@@ -1149,7 +1148,7 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
   const visibleMemos = filteredMemos.filter(
     (memo) => (
       memo.time >= rangeStartTime
-      && memo.time <= currentTime
+      && (lapMode ? lapLayer?.hasReachedLap(memo, currentTime) : memo.time <= currentTime)
     ),
   );
   const deckMemos = lapMode
@@ -1412,26 +1411,26 @@ function togglePlayback() {
     updateTimeline(timelineRange.resetPlayback());
     playbackEnded = false;
   }
-  if (returnToDefaultViewOnPlay) {
+  startPlayback({ preserveView: lapMode });
+}
+
+function startPlayback({ preserveView = false } = {}) {
+  if (!preserveView && returnToDefaultViewOnPlay) {
     coordinateConnector.hide();
     activeMemo = null;
     setCameraMode("free");
     returnToDefaultViewOnPlay = false;
   }
+  playbackEnded = false;
   isPlaying = true;
   syncPlaybackButton();
   const playbackRange = timelineRange.beginPlayback();
   playStartOffset = playbackRange.offset;
   playbackStopOffset = playbackRange.max;
   playStartMs = performance.now();
-  lapTrailStartedAt = playStartMs;
-  lapTrailEnd = null;
 }
 
 function stopPlayback({ ended = false } = {}) {
-  lapTrailEnd = ended && isPlaying && lapMode ? {
-    frame: performance.now(), offset: playbackStopOffset, rate: playbackScale * playbackRate,
-  } : null;
   isPlaying = false;
   playbackEnded = ended;
   timelineRange.endPlayback({ preserveReplay: ended });
@@ -1457,242 +1456,13 @@ function syncPlaybackButton() {
   playToggle.title = label;
 }
 
-async function toggleTimelineMinimized() {
-  if (timelineTransition) return;
-
-  const shouldMinimize = !timelinePanel.classList.contains("is-minimized");
-  if (shouldMinimize) alignMinimizedTimelineToButton();
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  timelineMinimize.disabled = true;
-
-  if (!shouldMinimize && hasTimelineDragOffset()) {
-    if (reducedMotion) {
-      resetTimelineDragOffset();
-    } else {
-      await returnTimelineToAnchor();
-    }
-  }
-
-  if (reducedMotion) {
-    timelinePanel.classList.toggle("is-minimized", shouldMinimize);
-    syncTimelineToggleUi(shouldMinimize);
-    timelineMinimize.disabled = false;
-    return;
-  }
-
-  timelinePanel.classList.add("is-morphing");
-  let playTransition = null;
-
-  if (shouldMinimize) {
-    timelinePanel.classList.add("is-collapsing");
-    await waitForTimelineFade();
-    const expandedRect = timelinePanel.getBoundingClientRect();
-    const expandedPlayRect = playToggle.getBoundingClientRect();
-    timelinePanel.classList.add("is-minimized");
-    const minimizedRect = timelinePanel.getBoundingClientRect();
-    const minimizedPlayRect = playToggle.getBoundingClientRect();
-    timelinePanel.classList.remove("is-minimized");
-    const targetClip = getInsetClip(expandedRect, minimizedRect);
-    const playTranslateX = minimizedPlayRect.left - expandedPlayRect.left;
-    const playTranslateY = minimizedPlayRect.top - expandedPlayRect.top;
-
-    timelineTransition = timelinePanel.animate(
-      [
-        { clipPath: "inset(0 0 0 0 round 999px)", opacity: 1 },
-        { clipPath: targetClip, opacity: 0.88 },
-      ],
-      {
-        duration: 420,
-        easing: "cubic-bezier(0.4, 0, 0.15, 1)",
-        fill: "forwards",
-      },
-    );
-    playTransition = playToggle.animate(
-      [
-        { transform: "translate(0, 0)" },
-        { transform: `translate(${playTranslateX}px, ${playTranslateY}px)` },
-      ],
-      {
-        duration: 420,
-        easing: "cubic-bezier(0.4, 0, 0.15, 1)",
-        fill: "forwards",
-      },
-    );
-    await Promise.all([
-      timelineTransition.finished.catch(() => {}),
-      playTransition.finished.catch(() => {}),
-    ]);
-    timelinePanel.classList.add("is-minimized");
-  } else {
-    const minimizedRect = timelinePanel.getBoundingClientRect();
-    const minimizedPlayRect = playToggle.getBoundingClientRect();
-    timelinePanel.classList.add("is-expanding");
-    timelinePanel.classList.remove("is-minimized");
-    const expandedRect = timelinePanel.getBoundingClientRect();
-    const expandedPlayRect = playToggle.getBoundingClientRect();
-    const sourceClip = getInsetClip(expandedRect, minimizedRect);
-    const playTranslateX = minimizedPlayRect.left - expandedPlayRect.left;
-    const playTranslateY = minimizedPlayRect.top - expandedPlayRect.top;
-
-    timelineTransition = timelinePanel.animate(
-      [
-        { clipPath: sourceClip, opacity: 0.88 },
-        { clipPath: "inset(0 0 0 0 round 999px)", opacity: 1 },
-      ],
-      {
-        duration: 460,
-        easing: "cubic-bezier(0.16, 0.82, 0.28, 1)",
-        fill: "forwards",
-      },
-    );
-    playTransition = playToggle.animate(
-      [
-        { transform: `translate(${playTranslateX}px, ${playTranslateY}px)` },
-        { transform: "translate(0, 0)" },
-      ],
-      {
-        duration: 460,
-        easing: "cubic-bezier(0.16, 0.82, 0.28, 1)",
-        fill: "forwards",
-      },
-    );
-    await Promise.all([
-      timelineTransition.finished.catch(() => {}),
-      playTransition.finished.catch(() => {}),
-    ]);
-  }
-
-  playTransition?.cancel();
-  timelineTransition.cancel();
-  timelineTransition = null;
-  timelinePanel.classList.remove("is-morphing", "is-collapsing", "is-expanding");
-  timelineMinimize.disabled = false;
-  syncTimelineToggleUi(shouldMinimize);
-}
-
-function startTimelineDrag(event) {
-  if (
-    !timelinePanel.classList.contains("is-minimized")
-    || timelineTransition
-    || event.button !== 0
-    || event.target.closest("button, input, label")
-  ) {
-    return;
-  }
-
-  const rect = timelinePanel.getBoundingClientRect();
-  timelineDragState = {
-    pointerId: event.pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
-    baseX: timelineDragOffset.x,
-    baseY: timelineDragOffset.y,
-    rect,
-  };
-  timelinePanel.setPointerCapture(event.pointerId);
-  timelinePanel.classList.add("is-dragging");
-  event.preventDefault();
-}
-
-function moveTimelineDrag(event) {
-  if (!timelineDragState || timelineDragState.pointerId !== event.pointerId) return;
-
-  const rawX = event.clientX - timelineDragState.startX;
-  const rawY = event.clientY - timelineDragState.startY;
-  const minLeft = 8;
-  const maxLeft = Math.max(minLeft, window.innerWidth - timelineDragState.rect.width - 8);
-  const minTop = 8;
-  const maxTop = Math.max(minTop, window.innerHeight - timelineDragState.rect.height - 8);
-  const nextLeft = THREE.MathUtils.clamp(
-    timelineDragState.rect.left + rawX,
-    minLeft,
-    maxLeft,
-  );
-  const nextTop = THREE.MathUtils.clamp(
-    timelineDragState.rect.top + rawY,
-    minTop,
-    maxTop,
-  );
-  timelineDragOffset.x = timelineDragState.baseX + nextLeft - timelineDragState.rect.left;
-  timelineDragOffset.y = timelineDragState.baseY + nextTop - timelineDragState.rect.top;
-  syncTimelineDragOffset();
-}
-
-function endTimelineDrag(event) {
-  if (!timelineDragState || timelineDragState.pointerId !== event.pointerId) return;
-  if (timelinePanel.hasPointerCapture(event.pointerId)) {
-    timelinePanel.releasePointerCapture(event.pointerId);
-  }
-  timelineDragState = null;
-  timelinePanel.classList.remove("is-dragging");
-}
-
-function syncTimelineDragOffset() {
-  timelinePanel.style.setProperty("--timeline-drag-x", `${timelineDragOffset.x}px`);
-  timelinePanel.style.setProperty("--timeline-drag-y", `${timelineDragOffset.y}px`);
-}
-
-function hasTimelineDragOffset() {
-  return Math.abs(timelineDragOffset.x) > 0.5 || Math.abs(timelineDragOffset.y) > 0.5;
-}
-
-function resetTimelineDragOffset() {
-  timelineDragOffset.x = 0;
-  timelineDragOffset.y = 0;
-  syncTimelineDragOffset();
-}
-
-async function returnTimelineToAnchor() {
-  timelinePanel.classList.add("is-returning");
-  timelineTransition = timelinePanel.animate(
-    [
-      { transform: `translate(${timelineDragOffset.x}px, ${timelineDragOffset.y}px)` },
-      { transform: "translate(0, 0)" },
-    ],
-    {
-      duration: 320,
-      easing: "cubic-bezier(0.16, 0.82, 0.28, 1)",
-      fill: "forwards",
-    },
-  );
-  await timelineTransition.finished.catch(() => {});
-  resetTimelineDragOffset();
-  timelineTransition.cancel();
-  timelineTransition = null;
-  timelinePanel.classList.remove("is-returning");
-}
-
-function alignMinimizedTimelineToButton() {
-  const buttonRect = timelineMinimize.getBoundingClientRect();
-  const buttonCenterY = buttonRect.top + buttonRect.height / 2;
-  const minimizedHeight = 52;
-  const bottom = Math.max(8, window.innerHeight - buttonCenterY - minimizedHeight / 2);
-  timelinePanel.style.setProperty("--timeline-minimized-bottom", `${bottom}px`);
-}
-
-function getInsetClip(containerRect, targetRect) {
-  const top = Math.max(0, targetRect.top - containerRect.top);
-  const right = Math.max(0, containerRect.right - targetRect.right);
-  const bottom = Math.max(0, containerRect.bottom - targetRect.bottom);
-  const left = Math.max(0, targetRect.left - containerRect.left);
-  return `inset(${top}px ${right}px ${bottom}px ${left}px round 999px)`;
-}
-
-function waitForTimelineFade() {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => {
-      window.setTimeout(resolve, 140);
-    });
-  });
-}
-
-function syncTimelineToggleUi(isMinimized) {
-  timelineMinimize.setAttribute("aria-expanded", String(!isMinimized));
-  timelineMinimize.setAttribute(
-    "aria-label",
-    isMinimized ? "タイムラインを展開" : "タイムラインを最小化",
-  );
-  timelineMinimize.title = isMinimized ? "展開" : "最小化";
+function toggleTimelineStorage() {
+  const stored = timelinePanel.classList.toggle("is-stored");
+  timelinePanel.inert = stored;
+  timelineMinimize.setAttribute("aria-expanded", String(!stored));
+  const label = stored ? "タイムラインを開く" : "タイムラインを収納";
+  timelineMinimize.setAttribute("aria-label", label);
+  timelineMinimize.title = label;
 }
 
 function setPlaybackRate(nextRate) {
@@ -1703,7 +1473,7 @@ function setPlaybackRate(nextRate) {
     const elapsedSeconds = ((now - playStartMs) / 1000) * playbackScale * playbackRate;
     playStartOffset = Math.min(playbackStopOffset, playStartOffset + elapsedSeconds);
     playStartMs = now;
-    updateTimeline(Math.floor(playStartOffset), { playback: true });
+    if (!lapMode) updateTimeline(Math.floor(playStartOffset), { playback: true });
   }
 
   playbackRate = rate;
@@ -1835,12 +1605,24 @@ function resize() {
   renderer.setSize(width, height, false);
 }
 
+function advanceLapPlayback(frameMs) {
+  const elapsed = (frameMs - playStartMs) / 1000 * playbackScale * playbackRate;
+  const next = nextLapPlaybackStep(
+    timelineRange.getEndSeconds(), playStartOffset + elapsed, playbackStopOffset,
+  );
+  if (next === null) return;
+  updateTimeline(next, { playback: true });
+  if (next === playbackStopOffset) stopPlayback({ ended: true });
+}
+
 function animate() {
   const frameMs = performance.now();
   const deltaSeconds = Math.min((frameMs - lastFrameMs) / 1000, 0.1);
   lastFrameMs = frameMs;
 
-  if (isPlaying) {
+  if (isPlaying && lapMode) {
+    advanceLapPlayback(frameMs);
+  } else if (isPlaying) {
     const nextSeconds = Math.min(
       playbackStopOffset,
       playStartOffset + Math.floor(((frameMs - playStartMs) / 1000) * playbackScale * playbackRate),
@@ -1855,7 +1637,7 @@ function animate() {
 
   if (cameraMode === "free" || viewMode !== "3d") {
     controls.update();
-  } else {
+  } else if (!lapMode) {
     updateFollowCamera(deltaSeconds);
   }
   const emphasizedMemos = new Set([activeMemo, hoveredMemo].filter(Boolean));
@@ -1872,25 +1654,7 @@ function animate() {
       : 0.58 + pulseWave * 0.12;
   }
   timelineInstruments.updateCompass(activeCamera);
-  const tailAge = lapTrailEnd ? Math.max(0, frameMs - lapTrailEnd.frame) : 0;
-  const showLapTrail = lapMode && (isPlaying || (lapTrailEnd && tailAge < 1000));
-  const rate = lapTrailEnd?.rate ?? playbackScale * playbackRate;
-  const trailOffset = lapTrailEnd?.offset ?? Math.min(playbackStopOffset,
-    playStartOffset + Math.max(0, frameMs - playStartMs) / 1000 * rate);
-  const trailTime = timelineStart + trailOffset * 1000;
-  const lapStart = timelineStart + Math.floor((trailTime - timelineStart - (lapTrailEnd ? 1 : 0)) / 1800000) * 1800000;
-  const playedMs = Math.max(0, (lapTrailEnd?.frame ?? frameMs) - lapTrailStartedAt);
-  updateLapRouteTrail?.(showLapTrail ? trailTime : null, Math.max(lapStart,
-    timelineStart + timelineRange.getStartSeconds() * 1000, trailTime - playedMs * rate),
-  rate * 1000, tailAge * rate, sourceIsVisible);
-  if (lapMode) {
-    lapLayer?.animate(performance.now());
-    for (const { head, points, sourceId } of elapsedRouteLines) {
-      head.visible = isPlaying && sourceIsVisible(sourceId) &&
-        trailTime >= points[0].time && trailTime <= points.at(-1).time;
-      if (head.visible) head.position.copy(getTrackPositionAtTime(points, trailTime));
-    }
-  }
+  if (lapMode) lapLayer?.animate(frameMs);
   if (activeMemo && !lapMode) {
     coordinateConnector.update(activeMemo, activeCamera);
   } else {
