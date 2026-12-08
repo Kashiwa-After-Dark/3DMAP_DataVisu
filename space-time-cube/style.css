@@ -782,6 +782,25 @@ body.photo-mode #scene:active {
   margin-right: clamp(28px, 4vw, 64px);
   transform: translateY(3px);
 }
+.toolbar-page-link {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--map-blue);
+}
+.toolbar-page-link:is(:hover, :focus-visible) {
+  color: #eef9fb;
+}
+.toolbar-page-link svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .top-taskbar__compass {
   display: grid;
   flex: 0 0 50px;
@@ -4295,7 +4314,8 @@ body.is-hint-mode .station-flow-summary {
   top: 146px;
   left: 0;
   z-index: 44;
-  width: 202px;
+  width: max-content;
+  max-width: calc(100vw - 48px);
   transform: translateX(-100%);
   transition:
     top 280ms cubic-bezier(0.16, 0.82, 0.28, 1),
@@ -4336,15 +4356,34 @@ body.is-hint-mode .station-flow-summary {
   top: 0;
   right: auto;
   left: 0;
-  width: 202px;
-  border-color: rgba(99, 201, 143, 0.52);
-  background: rgba(5, 24, 25, 0.94);
-  opacity: 1;
-  visibility: visible;
+  width: auto;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 2px;
   transform: none;
-  pointer-events: auto;
 }
 .smart-city-trial .toolbar-menu--settings.is-open .toolbar-menu__panel {
   transform: none;
+}
+.toolbar-menu--settings .toolbar-menu__row {
+  grid-template-columns: minmax(max-content, 1fr) auto;
+  gap: 5px;
+  min-height: 0;
+  padding: 2px 4px;
+}
+.toolbar-menu--settings .toolbar-menu__row > span {
+  font-size: 9px;
+}
+.toolbar-menu--settings .view-toggle {
+  grid-template-columns: repeat(2, minmax(32px, max-content));
+  gap: 3px;
+}
+.toolbar-menu--settings .toolbar-menu__row button {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 0;
+  font-size: 9px;
+  white-space: nowrap;
 }
 
