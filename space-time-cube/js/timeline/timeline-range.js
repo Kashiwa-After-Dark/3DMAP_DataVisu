@@ -1,6 +1,8 @@
 /**
  * ファイル概要: タイムラインの表示範囲、再生範囲、目盛りを管理する。
  */
+import { renderSegmentClock } from "./segment-clock.js";
+
 export function createTimelineRange({
   endSlider,
   startSlider,
@@ -12,6 +14,63 @@ export function createTimelineRange({
   let dragState = null;
   let playbackPlan = null;
   let replayPlan = null;
+  let limits = null;
+  let windowRange = null;
+  const clock = document.getElementById("range-clock");
+  renderSegmentClock(document.getElementById("clock-start"), "18:00");
+  renderSegmentClock(document.getElementById("clock-end"), "24:00");
+  function setWindow(start, end) {
+    windowRange = { start, end };
+    for (const [key, value] of Object.entries(windowRange)) {
+      const minutes = 18 * 60 + Math.floor(value / 60);
+      renderSegmentClock(document.getElementById("clock-" + key),
+        String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0"));
+    }
+  }
+  function adjustClock(button) {
+    if (!limits || !button) return;
+    const { start, end } = windowRange;
+    const delta = Number(button.value);
+    if (button.dataset.clock === "reset") setWindow(limits.start, limits.end);
+    else if (button.dataset.clock === "start") setWindow(Math.min(end, Math.max(limits.start, start + delta)), end);
+    else if (button.dataset.clock === "end") setWindow(start, Math.max(start, Math.min(limits.end, end + delta)));
+    else return;
+    if (windowRange.start === start && windowRange.end === end) return;
+    setEnd(windowRange.end);
+    notify();
+  }
+  let repeatTimer;
+  let heldPointer = null;
+  let repeated = false;
+  function stopClockRepeat() {
+    clearTimeout(repeatTimer);
+    heldPointer = null;
+  }
+  clock?.addEventListener("pointerdown", (event) => {
+    const button = event.target.closest('button[data-clock="start"], button[data-clock="end"]');
+    if (!button || event.button !== 0 || !event.isPrimary) return;
+    stopClockRepeat();
+    repeated = false;
+    heldPointer = event.pointerId;
+    button.setPointerCapture(event.pointerId);
+    function repeat() {
+      repeated = true;
+      adjustClock(button);
+      repeatTimer = setTimeout(repeat, 60);
+    }
+    repeatTimer = setTimeout(repeat, 250);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    clock?.addEventListener(type, (event) => {
+      if (event.pointerId === heldPointer) stopClockRepeat();
+    });
+  }
+  window.addEventListener("blur", stopClockRepeat);
+  clock?.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-clock]");
+    if (repeated && event.detail !== 0 && button?.dataset.clock !== "reset") return;
+    adjustClock(button);
+  });
   const selectedHandles = new Set();
 
   endSlider.addEventListener("pointerdown", (event) => toggleHandleSelection(event, "end"));
@@ -25,6 +84,11 @@ export function createTimelineRange({
   selection.addEventListener("pointercancel", endSelectionDrag);
   window.addEventListener("resize", sync);
   endSlider.addEventListener("input", () => {
+    if (windowRange) {
+      setEnd(Number(endSlider.value));
+      notify();
+      return;
+    }
     if (active && Number(endSlider.value) < Number(startSlider.value)) {
       startSlider.value = endSlider.value;
     }
@@ -40,6 +104,7 @@ export function createTimelineRange({
   });
 
   function toggleRange(event) {
+    if (windowRange) return;
     event.preventDefault();
     if (active) {
       disableRange(event);
@@ -146,7 +211,7 @@ export function createTimelineRange({
   function setEnd(seconds) {
     playbackPlan = null;
     replayPlan = null;
-    endSlider.value = String(seconds);
+    endSlider.value = String(windowRange ? Math.min(windowRange.end, Math.max(windowRange.start, seconds)) : seconds);
     if (active && Number(startSlider.value) > Number(endSlider.value)) {
       startSlider.value = endSlider.value;
     }
@@ -154,6 +219,12 @@ export function createTimelineRange({
   }
 
   function beginPlayback() {
+    if (windowRange) {
+      const cursor = Number(endSlider.value);
+      const offset = cursor >= windowRange.end ? windowRange.start : cursor;
+      endSlider.value = String(offset);
+      return { offset, max: windowRange.end };
+    }
     const start = Number(startSlider.value);
     const end = Number(endSlider.value);
     const max = Number(endSlider.max || 0);
@@ -176,6 +247,11 @@ export function createTimelineRange({
   }
 
   function setPlaybackPosition(position) {
+    if (windowRange) {
+      endSlider.value = String(Math.min(windowRange.end, Math.max(windowRange.start, position)));
+      sync();
+      return;
+    }
     if (!playbackPlan) beginPlayback();
     const delta = Math.min(
       Math.max(Number(position) - playbackPlan.offset, 0),
@@ -187,6 +263,10 @@ export function createTimelineRange({
   }
 
   function resetPlayback() {
+    if (windowRange) {
+      setEnd(windowRange.start);
+      return windowRange.start;
+    }
     const min = Number(endSlider.min || 0);
     if (replayPlan?.explicitSelection) {
       startSlider.value = String(replayPlan.start);
@@ -207,6 +287,7 @@ export function createTimelineRange({
   }
 
   function getStartSeconds() {
+    if (windowRange) return windowRange.start;
     return active ? Number(startSlider.value) : Number(endSlider.min || 0);
   }
 
@@ -214,7 +295,7 @@ export function createTimelineRange({
     const min = Number(endSlider.min || 0);
     const max = Number(endSlider.max || 0);
     const span = Math.max(max - min, 1);
-    const start = active ? Number(startSlider.value) : min;
+    const start = getStartSeconds();
     const end = Number(endSlider.value);
     const startPercent = ((start - min) / span) * 100;
     const endPercent = ((end - min) / span) * 100;
@@ -252,6 +333,11 @@ export function createTimelineRange({
   }
 
   return {
+    configureWindow(start, end) {
+      limits = { start, end };
+      setWindow(start, end);
+    },
+    getWindowEnd: () => windowRange?.end ?? Number(endSlider.max),
     beginPlayback,
     endPlayback,
     getEndSeconds: () => Number(endSlider.value),

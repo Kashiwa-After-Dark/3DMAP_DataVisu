@@ -54,7 +54,12 @@ export function renderMemoPanel({
     && previous.visualKey === visualKey
     && previous.memos.length === chronologicalMemos.length
     && previous.memos.every((memo, index) => memo === chronologicalMemos[index]);
-  if (sameContent) {
+  if (!chronologicalMemos.length) {
+    const message = document.createElement("p");
+    message.className = "memo-list__empty";
+    message.textContent = language === "en" ? "No matching observations" : "該当するデータがありません";
+    list.replaceChildren(message);
+  } else if (sameContent) {
     clearDockClasses(list);
     for (const [index, item] of [...list.children].entries()) {
       const current = chronologicalMemos[index] === featuredMemo;
@@ -225,7 +230,7 @@ function enableGlobalKeyboardNavigation(list) {
     if (!isNavigationKey && !isActivationKey) return;
     if (event.target.closest("input, textarea, select, button, [contenteditable='true']")) return;
 
-    const items = [...list.children];
+    const items = [...list.querySelectorAll(".memo-item")];
     if (!items.length) return;
     const focusedItem = document.activeElement?.closest?.(".memo-item");
     const anchor = focusedItem && list.contains(focusedItem)

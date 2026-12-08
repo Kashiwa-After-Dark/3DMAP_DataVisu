@@ -16,25 +16,21 @@ import {
   TIME_END_HOUR,
   TIME_START_HOUR,
 } from "./settings.js?v=20261028-02";
-import {
-  PUBLIC_SURVEY_DATE,
-  ROUTE_SOURCES as CONFIGURED_SOURCES,
-} from "../../../backend/surveyConfig.js?v=20261025-01";
-import { createLegendFilter } from "../filters/filter-panel.js?v=20261029-db2";
-import { createTimePeriodFilter } from "../timeline/time-period-filter.js?v=20261024-01";
-import { createTimelineInstruments } from "../timeline/instruments.js?v=20261029-perf1";
+import { PUBLIC_SURVEY_DATE, ROUTE_SOURCES } from "../../../backend/surveyConfig.js?v=20261025-01";
+import { createLegendFilter } from "../filters/filter-panel.js?v=reset-icon1";
+import { createTimelineInstruments, createSpeedDial } from "../timeline/instruments.js?v=speed-dial1";
 import { create2DMapController } from "./map-2d.js?v=20260809-31";
-import { createMemoTopDownView } from "../data-display/memo-top-down-view.js?v=20260809-07";
+import { createMemoTopDownView } from "../data-display/memo-top-down-view.js?v=20261117-orbit2";
 import { applyPerspectiveCameraConstraints } from "./camera.js?v=20260809-02";
 import { createCoordinateConnector } from "../data-display/coordinate-connector.js?v=20260726-02";
-import { createTimelineKeyboard } from "../timeline/timeline-keyboard.js?v=20260726-01";
-import { createTimelineRange } from "../timeline/timeline-range.js?v=20260801-08";
+import { createTimelineKeyboard } from "../timeline/timeline-keyboard.js?v=segment-clock1";
+import { createTimelineRange } from "../timeline/timeline-range.js?v=range-hold4";
 import { createRouteSelection } from "../data-display/route-selection.js?v=20260801-04";
-import { createPanelStorage } from "../header-footer/panel-storage.js?v=20260801-02";
+import { createPanelStorage } from "../header-footer/panel-storage.js?v=20261123-card-deck-reset1";
 import { createTaskbarVisibility } from "../header-footer/taskbar-visibility.js?v=20260801-02";
-import { createHintMode } from "../hint-mode/hint-mode.js?v=20261029-08";
-import { createToolbarMenus } from "../header-footer/toolbar-menus.js?v=20260810-01";
-import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=20261029-db2";
+import { createHintMode } from "../hint-mode/hint-mode.js?v=timeline-tab1";
+import { createToolbarMenus } from "../header-footer/toolbar-menus.js?v=20261124-language1";
+import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=gen-color1";
 import { createImpressionVolume } from "../impression-visualization/impression-volume.js?v=20261029-perf1";
 import { getPerspectiveImpressionType } from "../impression-visualization/emotion-perspective.js?v=20261029-db1";
 import { createActivityFlow } from "../movement-visualization/activity-flow.js?v=20261109-dots1";
@@ -42,16 +38,24 @@ import { createStationFlowView } from "../movement-visualization/station-flow-vi
 import { createViewToggle } from "./view-mode.js";
 import { formatTime } from "../shared/formatters.js";
 import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
+import { fetchPublicRouteHistory } from "../../../backend/publicRouteApi.js?v=20261029-db1";
+import { createLapObservationLayer, nextLapPlaybackStep, recordedPeopleCount } from "../lap-observation-layer.js?v=lap-count-width1";
 import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
-import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=20261029-perf1";
+import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=filter-deck1";
 import { createLanguageMode, translateDataText } from "../language-mode/language-mode.js?v=20261101-02";
 import { getObservationVisual } from "../../../backend/visualEncoding.js?v=20261029-db2";
 import { createMemoFilterCache } from "../data-display/memo-filter-cache.js?v=20261029-perf1";
 import { createPlaybackCadence } from "../timeline/playback-cadence.js?v=20261029-perf1";
 import { getMapPixelRatio } from "./render-quality.js?v=20261029-perf1";
 
-const initialDataset = await loadRouteDataset(CONFIGURED_SOURCES);
+const [initialDataset, recordedCounts] = await Promise.all([
+  loadRouteDataset(ROUTE_SOURCES),
+  fetchPublicRouteHistory().then(({ memos }) => new Map(memos
+    .filter((record) => record.observationId != null)
+    .map((record) => [record.observationId, recordedPeopleCount(record)])))
+    .catch(() => new Map()),
+]);
 const GPX_FILES = initialDataset.sources;
 const canvas = document.querySelector("#scene");
 const view3dButton = document.querySelector("#view-3d");
@@ -64,7 +68,6 @@ const timeRangeStart = document.querySelector("#time-range-start");
 const timeRangeSelection = document.querySelector(".time-range-selection");
 const timeReadout = document.querySelector("#time-readout");
 const speedSlider = document.querySelector("#speed-slider");
-const speedReadout = document.querySelector("#speed-readout");
 const timeLaneElements = [...document.querySelectorAll("[data-time-lane]")];
 const timeLaneFills = timeLaneElements.map((lane) => [...lane.querySelectorAll("[data-time-gauge-fill]")]);
 const timeEventMarkerLanes = new Map(
@@ -78,9 +81,8 @@ const memoScrollViewport = document.querySelector("#memo-scroll-viewport");
 const legendFilterRoot = document.querySelector("#legend-filter");
 const analogClock = document.querySelector("#analog-clock");
 const compassCard = document.querySelector("#compass-card");
-const speedEngine = document.querySelector("#speed-engine");
-const timePeriodList = document.querySelector("#time-period-list");
 const routeSummaryRoot = document.querySelector("#route-summary");
+const siteResetButton = document.querySelector("#site-reset");
 const topTaskbar = document.querySelector(".top-taskbar");
 const bottomTaskbar = document.querySelector(".data-code-guide");
 const hintModeButton = document.querySelector("#hint-mode");
@@ -112,6 +114,10 @@ let cameraState = null;
 let trackPoints = [];
 let routeTracks = [];
 let memoPoints = [];
+const conventionalMarkers = new THREE.Group();
+gpxGroup.add(conventionalMarkers);
+let lapLayer = null;
+let lapMode = false;
 let memosBySource = new Map();
 let activeMemo = null;
 let hoveredMemo = null;
@@ -121,7 +127,6 @@ let selectionHaloTexture = null;
 let legendFilter = null;
 let filterStoredBeforeHint = true;
 let filterTabBeforeHint = "filter";
-let timePeriodFilter = null;
 let elapsedRouteLines = [];
 let elapsedCurtains = [];
 let playStartMs = 0;
@@ -130,9 +135,6 @@ let playbackStopOffset = 0;
 let isPlaying = false;
 let playbackEnded = false;
 let returnToDefaultViewOnPlay = false;
-let timelineTransition = null;
-let timelineDragState = null;
-const timelineDragOffset = { x: 0, y: 0 };
 let timelineStart = 0;
 let timelineEnd = 0;
 let playbackScale = 1;
@@ -149,7 +151,6 @@ let timeAxisLevels = [];
 let timeAxisObjects = [];
 let viewBeforeActivity = "3d";
 const stationFlowView = createStationFlowView({ camera: perspectiveCamera, controls, groundGrid, mapGroup, scene, getAxes: () => timeAxisObjects });
-let lastMarkerMode = null;
 const memoFilterCache = createMemoFilterCache(() => memoPoints, memoMatchesFilters);
 const playbackCadence = createPlaybackCadence();
 const followTarget = new THREE.Vector3();
@@ -179,8 +180,8 @@ const viewToggle = createViewToggle({
 const timelineInstruments = createTimelineInstruments({
   clock: analogClock,
   compassCard,
-  speedEngine,
 });
+const speedDial = createSpeedDial(speedSlider, setPlaybackRate);
 const timelineRange = createTimelineRange({
   endSlider: timeSlider,
   startSlider: timeRangeStart,
@@ -204,15 +205,17 @@ const hintMode = createHintMode({
     if (active) {
       filterStoredBeforeHint = legendFilter?.isStored() ?? legendFilterRoot.classList.contains("is-stored");
       filterTabBeforeHint = legendFilter?.getActiveTab() ?? "filter";
-      legendFilter?.setStored(false);
+      if (legendFilter) legendFilter.setStored(false);
+      else setPendingFilterStored(false);
       legendFilter?.setActiveTab("filter");
     } else {
       legendFilter?.setActiveTab(filterTabBeforeHint);
-      legendFilter?.setStored(filterStoredBeforeHint);
+      if (legendFilter) legendFilter.setStored(filterStoredBeforeHint);
+      else setPendingFilterStored(filterStoredBeforeHint);
     }
   },
 });
-createToolbarMenus({ root: topTaskbar });
+createToolbarMenus({ root: document.querySelector("#app") });
 createLanguageMode({
   button: languageToggle,
   root: document.querySelector("#app"),
@@ -227,7 +230,14 @@ createLanguageMode({
     }
   },
 });
-timelineInstruments.updateSpeed(playbackRate);
+
+function setPendingFilterStored(stored) {
+  legendFilterRoot.classList.toggle("is-stored", stored);
+  const toggle = legendFilterRoot.querySelector(".legend-filter__toggle");
+  toggle?.setAttribute("aria-expanded", String(!stored));
+  toggle?.setAttribute("aria-label", stored ? "フィルターを開く" : "フィルターを閉じる");
+}
+speedDial.update(playbackRate);
 viewToggle.setActive(viewMode);
 
 loadModel(() => {
@@ -236,12 +246,8 @@ loadModel(() => {
 });
 
 playToggle.addEventListener("click", togglePlayback);
-timelineMinimize.addEventListener("click", toggleTimelineMinimized);
-timelinePanel.addEventListener("pointerdown", startTimelineDrag);
-timelinePanel.addEventListener("pointermove", moveTimelineDrag);
-timelinePanel.addEventListener("pointerup", endTimelineDrag);
-timelinePanel.addEventListener("pointercancel", endTimelineDrag);
-speedSlider.addEventListener("input", () => setPlaybackRate(Number(speedSlider.value)));
+siteResetButton.addEventListener("click", () => window.location.reload());
+timelineMinimize.addEventListener("click", toggleTimelineStorage);
 createTimelineKeyboard({
   getCurrentSeconds: () => Number(timeSlider.value),
   getMaxSeconds: () => Number(timeSlider.max),
@@ -260,6 +266,29 @@ window.addEventListener("resize", resize);
 
 resize();
 animate();
+
+for (const [id, compare] of [["cube-overview", false], ["cube-fieldwork", true]]) {
+  document.getElementById(id)?.addEventListener("click", () => {
+    if (lapMode === compare) return;
+    if (isPlaying) stopPlayback();
+    lapMode = compare;
+    document.querySelector("#lap-count-guide").hidden = !compare;
+    conventionalMarkers.visible = !compare;
+    lapLayer?.setVisible(compare);
+    for (const [key, selected] of [["cube-overview", !compare], ["cube-fieldwork", compare]]) {
+      const button = document.getElementById(key);
+      button.classList.toggle("is-active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    }
+    if (lapLayer && compare && !playToggle.disabled) {
+      const start = timelineRange.resetPlayback();
+      startPlayback({ preserveView: true });
+      updateTimeline(start, { playback: true });
+    } else if (lapLayer) {
+      updateTimeline(Number(timeSlider.value), { refreshOnly: true });
+    }
+  });
+}
 
 function fitCameraToModel() {
   mapGroup.updateWorldMatrix(true, true);
@@ -362,7 +391,8 @@ function syncMemoMarkerScale(memo, isRecent = memo.marker?.userData.isRecent ?? 
   if (!stamp || !baseScale) return;
   memo.marker.userData.isRecent = isRecent;
   const cameraScale = CAMERA_MODES[cameraMode].stampScale ?? 1;
-  stamp.scale.copy(baseScale).multiplyScalar(cameraScale);
+  const selectionScale = memo === activeMemo ? 1.2 : 1;
+  stamp.scale.copy(baseScale).multiplyScalar(cameraScale * selectionScale);
 }
 
 function setPerspectiveView() {
@@ -424,8 +454,15 @@ async function loadGpx() {
   await document.fonts?.load("700 24px Ubuntu");
 
   ({ start: timelineStart, end: timelineEnd } = getTimeRange(Date.parse(`${PUBLIC_SURVEY_DATE}T18:00:00+09:00`)));
+  lapLayer = createLapObservationLayer({
+    parent: gpxGroup, tracks: routeTracks, memos: memoPoints, project: geoToWorld,
+    start: timelineStart, end: timelineEnd, heightForTime: timeToHeight,
+    getCount: (memo) => recordedCounts.get(memo.id) ?? null,
+  });
+  lapLayer.setVisible(lapMode);
   timeSlider.max = String(Math.round((timelineEnd - timelineStart) / 1000));
   timelineRange.setMax(Number(timeSlider.max));
+  timelineRange.configureWindow(0, Number(timeSlider.max));
   playbackScale = Number(timeSlider.max) / PLAYBACK_DURATION_SECONDS;
 
   addRouteLines();
@@ -454,7 +491,6 @@ async function loadGpx() {
     onChange: applyFilters,
     onSourcesReset: () => {
       markerDisplayModeController?.resetFilters({ notify: false });
-      timePeriodFilter?.selectAll({ notify: false });
       setHighlightedTimeSegments([0, 1, 2]);
     },
   });
@@ -474,7 +510,6 @@ async function loadGpx() {
       }
       markerVisualMode = mode;
       resize();
-      if (mode !== "attribute" && activeMemo) deselectMemo(activeMemo);
       refreshObservationVisuals();
     },
     onPerspectiveChange: (perspective) => impressionVolume.setPerspective(perspective),
@@ -482,20 +517,20 @@ async function loadGpx() {
       legendFilter?.setVisualCategories(mode, selectedIds, perspective);
     },
   });
-  timePeriodFilter = createTimePeriodFilter({
-    root: timePeriodList,
-    onChange: ({ segmentIndexes }) => {
-      setHighlightedTimeSegments(segmentIndexes);
-      applyFilters();
-    },
-  });
-  setHighlightedTimeSegments(timePeriodFilter.getSelection().segmentIndexes);
   applyFilters();
-  legendFilter.updateCount(memoPoints.filter((memo) => timePeriodFilter?.matches(memo) ?? true));
+  legendFilter.updateCount(memoPoints);
   renderTimelineMarkers();
   updateCameraVisualDensity();
   focusCameraOnRoute();
-  updateTimeline(0);
+  if (!lapMode) updateTimeline(0);
+  playToggle.disabled = false;
+  if (lapMode) {
+    const start = timelineRange.resetPlayback();
+    startPlayback({ preserveView: true });
+    updateTimeline(start, { playback: true });
+  } else {
+    togglePlayback();
+  }
 }
 
 function addRouteLines() {
@@ -754,9 +789,8 @@ function addTimeAxis() {
   const maxX = routeBounds.max.x + padding;
   const minZ = routeBounds.min.z - padding;
   const maxZ = routeBounds.max.z + padding;
-  const axisColor = MAP_BLUE_COLOR;
   const frameMaterial = new THREE.LineBasicMaterial({
-    color: axisColor,
+    color: 0xffffff,
     transparent: true,
     opacity: 0.22,
     depthWrite: false,
@@ -848,7 +882,7 @@ function addMemoPins() {
     const marker = createMemoMarker(memo, slot);
     marker.visible = false;
     memo.marker = marker;
-    gpxGroup.add(marker);
+    conventionalMarkers.add(marker);
     clusterIndex += 1;
   }
 }
@@ -992,6 +1026,13 @@ function setHoveredRouteLine(line) {
 }
 
 function getMemoIconAtPointer(event) {
+  if (lapMode) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set((event.clientX - rect.left) / rect.width * 2 - 1,
+      1 - (event.clientY - rect.top) / rect.height * 2);
+    raycaster.setFromCamera(pointer, activeCamera);
+    return lapLayer?.pick(raycaster) ?? null;
+  }
   const clickableStamps = memoPoints
     .filter((memo) => (
       memo.marker?.visible
@@ -1045,9 +1086,11 @@ function makeSelectionHalo(color, stamp) {
   return halo;
 }
 
-function updateTimeline(seconds, { playback = false } = {}) {
-  if (playback) timelineRange.setPlaybackPosition(seconds);
-  else timelineRange.setEnd(seconds);
+function updateTimeline(seconds, { playback = false, refreshOnly = false } = {}) {
+  if (!refreshOnly) {
+    if (playback) timelineRange.setPlaybackPosition(seconds);
+    else timelineRange.setEnd(seconds);
+  }
   const endSeconds = timelineRange.getEndSeconds();
   const currentTime = timelineStart + endSeconds * 1000;
   const rangeStartTime = timelineStart + timelineRange.getStartSeconds() * 1000;
@@ -1075,11 +1118,12 @@ function updateTimeline(seconds, { playback = false } = {}) {
       && currentTime <= points[points.length - 1].time;
     const visibleRouteCount = Math.max(0, routeCount - routeStart);
     const routeHasStarted = visibleRouteCount > 1;
-    fullRouteLine.visible = markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
+    fullRouteLine.visible = !lapMode && markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
     fullRouteLine.geometry.setDrawRange(routeStart, visibleRouteCount);
-    line.visible = markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
+    line.visible = !lapMode && markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
     line.geometry.setDrawRange(routeStart, visibleRouteCount);
-    head.visible = markerVisualMode === "attribute" && sourceVisible && routeIsActive;
+    head.visible = !lapMode && markerVisualMode === "attribute" && sourceVisible && routeIsActive;
+    head.userData.connector.visible = !lapMode;
     if (head.visible) {
       const headTime = Math.min(currentTime, points[points.length - 1].time);
       head.position.copy(getTrackPositionAtTime(points, headTime));
@@ -1099,27 +1143,41 @@ function updateTimeline(seconds, { playback = false } = {}) {
       : 0;
     const routeCount = countPointsUntil(points, currentTime);
     const curtainSegmentCount = Math.max(0, routeCount - 1 - curtainStart);
-    curtain.visible = markerVisualMode === "attribute" && sourceIsVisible(sourceId) && curtainSegmentCount > 0;
+    curtain.visible = !lapMode && markerVisualMode === "attribute" && sourceIsVisible(sourceId) && curtainSegmentCount > 0;
     curtain.geometry.setDrawRange(curtainStart * 6, curtainSegmentCount * 6);
     curtainDepth.visible = curtain.visible;
   }
 
-  const filteredMemos = memoFilterCache.get();
+  const windowEnd = timelineStart + timelineRange.getWindowEnd() * 1000;
+  const filteredMemos = memoFilterCache.get().filter(({ time }) => time >= rangeStartTime && time <= windowEnd);
+  if (activeMemo && !filteredMemos.includes(activeMemo)) {
+    activeMemo = null;
+    coordinateConnector.hide();
+  }
   const visibleMemos = filteredMemos.filter(
     (memo) => (
       memo.time >= rangeStartTime
-      && memo.time <= currentTime
+      && (lapMode ? lapLayer?.hasReachedLap(memo, currentTime) : memo.time <= currentTime)
     ),
   );
+  const deckMemos = lapMode
+    ? lapLayer?.update(visibleMemos, getCurrentObservationVisual, playback ? performance.now() : null, refreshOnly) ?? []
+    : visibleMemos;
+  lapLayer?.setSelected(activeMemo);
   const visibleMemoSet = new Set(visibleMemos);
   const recentMemos = new Set(
     visibleMemos.slice(-10),
   );
-  if (markerVisualMode === "attribute" || lastMarkerMode !== markerVisualMode) {
+  {
     for (const memo of memoPoints) {
       if (!memo.marker) continue;
       if (markerVisualMode !== "attribute") {
-        memo.marker.visible = false;
+        const selected = memo === activeMemo && visibleMemoSet.has(memo);
+        memo.marker.visible = selected;
+        memo.marker.userData.stamp.visible = selected;
+        memo.marker.userData.selectionHalo.visible = selected;
+        memo.marker.userData.leader.visible = false;
+        if (selected) syncMemoMarkerOpacity(memo, false);
         continue;
       }
       const matches = visibleMemoSet.has(memo);
@@ -1135,11 +1193,10 @@ function updateTimeline(seconds, { playback = false } = {}) {
       syncMemoMarkerOpacity(memo, isRecent);
     }
   }
-  lastMarkerMode = markerVisualMode;
 
   renderMemoPanel({
     list: memoList,
-    memos: filteredMemos,
+    memos: deckMemos,
     activeMemo,
     suppressedMemo: hoverSuppressedMemo,
     categories: CATEGORY_STYLES,
@@ -1154,13 +1211,13 @@ function updateTimeline(seconds, { playback = false } = {}) {
     translateText: translateDataText,
   });
   activityFlow?.update({
-    mode: markerVisualMode,
+    mode: lapMode ? null : markerVisualMode,
     currentTime,
     rangeStart: rangeStartTime,
     matches: memoFilterCache.has,
-    isTrackVisible: (track) => sourceIsVisible(track.sourceId) && (timePeriodFilter?.matches({ time: currentTime }) ?? true),
+    isTrackVisible: (track) => sourceIsVisible(track.sourceId),
   });
-  impressionVolume?.update({ mode: markerVisualMode, currentTime, rangeStart: rangeStartTime, matches: memoFilterCache.has });
+  impressionVolume?.update({ mode: lapMode ? null : markerVisualMode, currentTime, rangeStart: rangeStartTime, matches: memoFilterCache.has });
 }
 
 function syncActiveTimeSpacePeriod(seconds) {
@@ -1178,7 +1235,6 @@ function syncActiveTimeSpacePeriod(seconds) {
   for (const level of timeAxisLevels) {
     const highlighted = periodIndex >= 0
       && (level.hour === periodStart || level.hour === periodEnd);
-    level.frame.material.color.setHex(highlighted ? 0x7dd3fc : MAP_BLUE_COLOR);
     level.frame.material.opacity = highlighted ? 0.78 : 0.22;
     level.label.userData.setEmphasized?.(highlighted);
     level.label.scale.copy(level.label.userData.baseScale).multiplyScalar(
@@ -1190,8 +1246,9 @@ function syncActiveTimeSpacePeriod(seconds) {
 function syncMemoMarkerOpacity(memo, isRecent) {
   const stamp = memo.marker?.userData.stamp;
   const head = memo.marker?.userData.head;
+  const halo = memo.marker?.userData.selectionHalo;
   const isFocused = memo === activeMemo || memo === hoveredMemo;
-  const opacity = isFocused || isRecent ? 1 : 0.82;
+  const opacity = memo === activeMemo ? 1 : isFocused || isRecent ? 0.78 : 0.68;
   const renderOrder = isFocused ? 37 : isRecent ? 36 : 32;
   if (stamp?.material) {
     stamp.userData.setSolid?.(isFocused || isRecent);
@@ -1201,6 +1258,9 @@ function syncMemoMarkerOpacity(memo, isRecent) {
   if (head?.material) {
     head.material.opacity = opacity;
     head.renderOrder = renderOrder;
+  }
+  if (halo?.material) {
+    halo.material.color.set(memo.marker.userData.visual.color);
   }
 }
 
@@ -1255,8 +1315,7 @@ function getCurrentObservationVisual(memo) {
 }
 
 function memoMatchesFilters(memo) {
-  return (legendFilter?.matches(memo) ?? true)
-    && (timePeriodFilter?.matches(memo) ?? true);
+  return legendFilter?.matches(memo) ?? true;
 }
 
 function sourceIsVisible(sourceId) {
@@ -1265,12 +1324,10 @@ function sourceIsVisible(sourceId) {
 
 function applyFilters() {
   memoFilterCache.invalidate();
-  legendFilter?.updateCount(
-    memoPoints.filter((memo) => timePeriodFilter?.matches(memo) ?? true),
-  );
+  legendFilter?.updateCount(memoPoints);
   updateCurtainFilterStyles();
   renderTimelineMarkers();
-  updateTimeline(Number(timeSlider.value));
+  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
 }
 
 function refreshObservationVisuals() {
@@ -1304,12 +1361,8 @@ function selectMemo(memo) {
 
   hoverSuppressedMemo = null;
   activeMemo = memo;
-  returnToDefaultViewOnPlay = true;
-  stopPlayback();
-  const seconds = Math.round((memo.time - timelineStart) / 1000);
-  updateTimeline(THREE.MathUtils.clamp(seconds, 0, Number(timeSlider.max)));
+  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
   revealSelectedMemoCard();
-  focusCameraOnMemo(memo);
 }
 
 function revealSelectedMemoCard() {
@@ -1325,21 +1378,13 @@ function deselectMemo(memo) {
   activeMemo = null;
   hoveredMemo = null;
   hoverSuppressedMemo = memo;
-  returnToDefaultViewOnPlay = false;
-  stopPlayback();
-  updateTimeline(Number(timeSlider.value));
-  if (viewMode === "3d") {
-    memoTopDownView.deactivate();
-    cameraMode = "free";
-    syncCameraModeUi();
-    setPerspectiveView();
-  }
+  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
 }
 
 function setHoveredMemo(memo) {
   if (hoveredMemo === memo || (memo && hoverSuppressedMemo === memo)) return;
   hoveredMemo = memo;
-  updateTimeline(Number(timeSlider.value));
+  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
 }
 
 function clearHoverSuppression(memo) {
@@ -1356,7 +1401,6 @@ function focusCameraOnMemo(memo) {
 
   if (viewMode !== "3d") return;
   const focus = memo.marker.position.clone();
-  focus.y = TIME_BASE_Y;
   activeCamera = memoTopDownView.activate({
     mapFocus: focus,
     maxSize: cameraState.maxSize,
@@ -1366,6 +1410,7 @@ function focusCameraOnMemo(memo) {
 }
 
 function togglePlayback() {
+  if (playToggle.disabled) return;
   if (isPlaying) {
     stopPlayback();
     return;
@@ -1375,12 +1420,17 @@ function togglePlayback() {
     updateTimeline(timelineRange.resetPlayback());
     playbackEnded = false;
   }
-  if (returnToDefaultViewOnPlay) {
+  startPlayback({ preserveView: lapMode });
+}
+
+function startPlayback({ preserveView = false } = {}) {
+  if (!preserveView && returnToDefaultViewOnPlay) {
     coordinateConnector.hide();
     activeMemo = null;
     setCameraMode("free");
     returnToDefaultViewOnPlay = false;
   }
+  playbackEnded = false;
   isPlaying = true;
   syncPlaybackButton();
   const playbackRange = timelineRange.beginPlayback();
@@ -1415,257 +1465,28 @@ function syncPlaybackButton() {
   playToggle.title = label;
 }
 
-async function toggleTimelineMinimized() {
-  if (timelineTransition) return;
-
-  const shouldMinimize = !timelinePanel.classList.contains("is-minimized");
-  if (shouldMinimize) alignMinimizedTimelineToButton();
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  timelineMinimize.disabled = true;
-
-  if (!shouldMinimize && hasTimelineDragOffset()) {
-    if (reducedMotion) {
-      resetTimelineDragOffset();
-    } else {
-      await returnTimelineToAnchor();
-    }
-  }
-
-  if (reducedMotion) {
-    timelinePanel.classList.toggle("is-minimized", shouldMinimize);
-    syncTimelineToggleUi(shouldMinimize);
-    timelineMinimize.disabled = false;
-    return;
-  }
-
-  timelinePanel.classList.add("is-morphing");
-  let playTransition = null;
-
-  if (shouldMinimize) {
-    timelinePanel.classList.add("is-collapsing");
-    await waitForTimelineFade();
-    const expandedRect = timelinePanel.getBoundingClientRect();
-    const expandedPlayRect = playToggle.getBoundingClientRect();
-    timelinePanel.classList.add("is-minimized");
-    const minimizedRect = timelinePanel.getBoundingClientRect();
-    const minimizedPlayRect = playToggle.getBoundingClientRect();
-    timelinePanel.classList.remove("is-minimized");
-    const targetClip = getInsetClip(expandedRect, minimizedRect);
-    const playTranslateX = minimizedPlayRect.left - expandedPlayRect.left;
-    const playTranslateY = minimizedPlayRect.top - expandedPlayRect.top;
-
-    timelineTransition = timelinePanel.animate(
-      [
-        { clipPath: "inset(0 0 0 0 round 999px)", opacity: 1 },
-        { clipPath: targetClip, opacity: 0.88 },
-      ],
-      {
-        duration: 420,
-        easing: "cubic-bezier(0.4, 0, 0.15, 1)",
-        fill: "forwards",
-      },
-    );
-    playTransition = playToggle.animate(
-      [
-        { transform: "translate(0, 0)" },
-        { transform: `translate(${playTranslateX}px, ${playTranslateY}px)` },
-      ],
-      {
-        duration: 420,
-        easing: "cubic-bezier(0.4, 0, 0.15, 1)",
-        fill: "forwards",
-      },
-    );
-    await Promise.all([
-      timelineTransition.finished.catch(() => {}),
-      playTransition.finished.catch(() => {}),
-    ]);
-    timelinePanel.classList.add("is-minimized");
-  } else {
-    const minimizedRect = timelinePanel.getBoundingClientRect();
-    const minimizedPlayRect = playToggle.getBoundingClientRect();
-    timelinePanel.classList.add("is-expanding");
-    timelinePanel.classList.remove("is-minimized");
-    const expandedRect = timelinePanel.getBoundingClientRect();
-    const expandedPlayRect = playToggle.getBoundingClientRect();
-    const sourceClip = getInsetClip(expandedRect, minimizedRect);
-    const playTranslateX = minimizedPlayRect.left - expandedPlayRect.left;
-    const playTranslateY = minimizedPlayRect.top - expandedPlayRect.top;
-
-    timelineTransition = timelinePanel.animate(
-      [
-        { clipPath: sourceClip, opacity: 0.88 },
-        { clipPath: "inset(0 0 0 0 round 999px)", opacity: 1 },
-      ],
-      {
-        duration: 460,
-        easing: "cubic-bezier(0.16, 0.82, 0.28, 1)",
-        fill: "forwards",
-      },
-    );
-    playTransition = playToggle.animate(
-      [
-        { transform: `translate(${playTranslateX}px, ${playTranslateY}px)` },
-        { transform: "translate(0, 0)" },
-      ],
-      {
-        duration: 460,
-        easing: "cubic-bezier(0.16, 0.82, 0.28, 1)",
-        fill: "forwards",
-      },
-    );
-    await Promise.all([
-      timelineTransition.finished.catch(() => {}),
-      playTransition.finished.catch(() => {}),
-    ]);
-  }
-
-  playTransition?.cancel();
-  timelineTransition.cancel();
-  timelineTransition = null;
-  timelinePanel.classList.remove("is-morphing", "is-collapsing", "is-expanding");
-  timelineMinimize.disabled = false;
-  syncTimelineToggleUi(shouldMinimize);
-}
-
-function startTimelineDrag(event) {
-  if (
-    !timelinePanel.classList.contains("is-minimized")
-    || timelineTransition
-    || event.button !== 0
-    || event.target.closest("button, input, label")
-  ) {
-    return;
-  }
-
-  const rect = timelinePanel.getBoundingClientRect();
-  timelineDragState = {
-    pointerId: event.pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
-    baseX: timelineDragOffset.x,
-    baseY: timelineDragOffset.y,
-    rect,
-  };
-  timelinePanel.setPointerCapture(event.pointerId);
-  timelinePanel.classList.add("is-dragging");
-  event.preventDefault();
-}
-
-function moveTimelineDrag(event) {
-  if (!timelineDragState || timelineDragState.pointerId !== event.pointerId) return;
-
-  const rawX = event.clientX - timelineDragState.startX;
-  const rawY = event.clientY - timelineDragState.startY;
-  const minLeft = 8;
-  const maxLeft = Math.max(minLeft, window.innerWidth - timelineDragState.rect.width - 8);
-  const minTop = 8;
-  const maxTop = Math.max(minTop, window.innerHeight - timelineDragState.rect.height - 8);
-  const nextLeft = THREE.MathUtils.clamp(
-    timelineDragState.rect.left + rawX,
-    minLeft,
-    maxLeft,
-  );
-  const nextTop = THREE.MathUtils.clamp(
-    timelineDragState.rect.top + rawY,
-    minTop,
-    maxTop,
-  );
-  timelineDragOffset.x = timelineDragState.baseX + nextLeft - timelineDragState.rect.left;
-  timelineDragOffset.y = timelineDragState.baseY + nextTop - timelineDragState.rect.top;
-  syncTimelineDragOffset();
-}
-
-function endTimelineDrag(event) {
-  if (!timelineDragState || timelineDragState.pointerId !== event.pointerId) return;
-  if (timelinePanel.hasPointerCapture(event.pointerId)) {
-    timelinePanel.releasePointerCapture(event.pointerId);
-  }
-  timelineDragState = null;
-  timelinePanel.classList.remove("is-dragging");
-}
-
-function syncTimelineDragOffset() {
-  timelinePanel.style.setProperty("--timeline-drag-x", `${timelineDragOffset.x}px`);
-  timelinePanel.style.setProperty("--timeline-drag-y", `${timelineDragOffset.y}px`);
-}
-
-function hasTimelineDragOffset() {
-  return Math.abs(timelineDragOffset.x) > 0.5 || Math.abs(timelineDragOffset.y) > 0.5;
-}
-
-function resetTimelineDragOffset() {
-  timelineDragOffset.x = 0;
-  timelineDragOffset.y = 0;
-  syncTimelineDragOffset();
-}
-
-async function returnTimelineToAnchor() {
-  timelinePanel.classList.add("is-returning");
-  timelineTransition = timelinePanel.animate(
-    [
-      { transform: `translate(${timelineDragOffset.x}px, ${timelineDragOffset.y}px)` },
-      { transform: "translate(0, 0)" },
-    ],
-    {
-      duration: 320,
-      easing: "cubic-bezier(0.16, 0.82, 0.28, 1)",
-      fill: "forwards",
-    },
-  );
-  await timelineTransition.finished.catch(() => {});
-  resetTimelineDragOffset();
-  timelineTransition.cancel();
-  timelineTransition = null;
-  timelinePanel.classList.remove("is-returning");
-}
-
-function alignMinimizedTimelineToButton() {
-  const buttonRect = timelineMinimize.getBoundingClientRect();
-  const buttonCenterY = buttonRect.top + buttonRect.height / 2;
-  const minimizedHeight = 52;
-  const bottom = Math.max(8, window.innerHeight - buttonCenterY - minimizedHeight / 2);
-  timelinePanel.style.setProperty("--timeline-minimized-bottom", `${bottom}px`);
-}
-
-function getInsetClip(containerRect, targetRect) {
-  const top = Math.max(0, targetRect.top - containerRect.top);
-  const right = Math.max(0, containerRect.right - targetRect.right);
-  const bottom = Math.max(0, containerRect.bottom - targetRect.bottom);
-  const left = Math.max(0, targetRect.left - containerRect.left);
-  return `inset(${top}px ${right}px ${bottom}px ${left}px round 999px)`;
-}
-
-function waitForTimelineFade() {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => {
-      window.setTimeout(resolve, 140);
-    });
-  });
-}
-
-function syncTimelineToggleUi(isMinimized) {
-  timelineMinimize.setAttribute("aria-expanded", String(!isMinimized));
-  timelineMinimize.setAttribute(
-    "aria-label",
-    isMinimized ? "タイムラインを展開" : "タイムラインを最小化",
-  );
-  timelineMinimize.title = isMinimized ? "展開" : "最小化";
+function toggleTimelineStorage() {
+  const stored = timelinePanel.classList.toggle("is-stored");
+  timelinePanel.inert = stored;
+  timelineMinimize.setAttribute("aria-expanded", String(!stored));
+  const label = stored ? "タイムラインを開く" : "タイムラインを収納";
+  timelineMinimize.setAttribute("aria-label", label);
+  timelineMinimize.title = label;
 }
 
 function setPlaybackRate(nextRate) {
+  const rate = THREE.MathUtils.clamp(nextRate, Number(speedSlider.min), Number(speedSlider.max));
+  if (rate === playbackRate) return;
   const now = performance.now();
   if (isPlaying) {
     const elapsedSeconds = ((now - playStartMs) / 1000) * playbackScale * playbackRate;
     playStartOffset = Math.min(playbackStopOffset, playStartOffset + elapsedSeconds);
     playStartMs = now;
-    updateTimeline(Math.floor(playStartOffset), { playback: true });
+    if (!lapMode) updateTimeline(Math.floor(playStartOffset), { playback: true });
   }
 
-  playbackRate = THREE.MathUtils.clamp(nextRate, Number(speedSlider.min), Number(speedSlider.max));
-  speedSlider.value = String(playbackRate);
-  speedReadout.textContent = `${Number(playbackRate.toFixed(2))}×`;
-  timelineInstruments.updateSpeed(playbackRate);
+  playbackRate = rate;
+  speedDial.update(rate);
 }
 
 function countPointsUntil(points, time) {
@@ -1793,12 +1614,24 @@ function resize() {
   renderer.setSize(width, height, false);
 }
 
+function advanceLapPlayback(frameMs) {
+  const elapsed = (frameMs - playStartMs) / 1000 * playbackScale * playbackRate;
+  const next = nextLapPlaybackStep(
+    timelineRange.getEndSeconds(), playStartOffset + elapsed, playbackStopOffset,
+  );
+  if (next === null) return;
+  updateTimeline(next, { playback: true });
+  if (next === playbackStopOffset) stopPlayback({ ended: true });
+}
+
 function animate() {
   const frameMs = performance.now();
   const deltaSeconds = Math.min((frameMs - lastFrameMs) / 1000, 0.1);
   lastFrameMs = frameMs;
 
-  if (isPlaying) {
+  if (isPlaying && lapMode) {
+    advanceLapPlayback(frameMs);
+  } else if (isPlaying) {
     const nextSeconds = Math.min(
       playbackStopOffset,
       playStartOffset + Math.floor(((frameMs - playStartMs) / 1000) * playbackScale * playbackRate),
@@ -1813,7 +1646,7 @@ function animate() {
 
   if (cameraMode === "free" || viewMode !== "3d") {
     controls.update();
-  } else {
+  } else if (!lapMode) {
     updateFollowCamera(deltaSeconds);
   }
   const emphasizedMemos = new Set([activeMemo, hoveredMemo].filter(Boolean));
@@ -1821,14 +1654,17 @@ function animate() {
     const halo = memo.marker?.userData.selectionHalo;
     if (!halo?.visible) continue;
     const pulseWave = Math.sin(frameMs * 0.007);
-    const pulse = 1 + pulseWave * (memo === activeMemo ? 0.09 : 0.05);
+    const pulse = memo === activeMemo
+      ? 1.02 + pulseWave * 0.05
+      : 1 + pulseWave * 0.05;
     halo.scale.copy(halo.userData.baseScale).multiplyScalar(pulse);
     halo.material.opacity = memo === activeMemo
-      ? 0.82 + pulseWave * 0.12
+      ? 0.9 + pulseWave * 0.08
       : 0.58 + pulseWave * 0.12;
   }
   timelineInstruments.updateCompass(activeCamera);
-  if (activeMemo) {
+  if (lapMode) lapLayer?.animate(frameMs);
+  if (activeMemo && !lapMode) {
     coordinateConnector.update(activeMemo, activeCamera);
   } else {
     coordinateConnector.hide();

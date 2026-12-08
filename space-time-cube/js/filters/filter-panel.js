@@ -4,17 +4,18 @@
 import { ACTIVITY_TYPES } from "../../../backend/activityClassifier.js?v=20261028-02";
 import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=20261029-db1";
 import { matchesActivityFilter } from "./activities/activity-filter.js";
-import { matchesAttributeFilter } from "./attributes/attribute-filter.js";
+import { matchesAttributeFilter } from "./attributes/attribute-filter.js?v=guide2";
+import { symbols, groupIcons, pictogram } from "./statistics-pictograms.js";
+import { AGE_STYLES } from "../../../backend/visualEncoding.js?v=20261028-02";
 import { matchesEmotionFilter } from "./emotions/emotion-filter.js";
 
 export function createLegendFilter({ root, categories, sources, onChange, onSourcesReset }) {
-  const ageKeys = ["C", "H", "U", "Y", "A", "S"];
+  const ageKeys = ["C", "H", "U", "Y", "A", "S", "UN"];
   const groupKeys = ["B", "G", "BG", "GG", "XG", "CP", "FM", "MX", "UN", "OBJ"];
   const allSourceIds = sources.map((source) => source.id);
   const state = {
     ageCategories: new Set(ageKeys),
     groupCategories: new Set(groupKeys),
-    genders: new Set(["M", "F", "X", "U"]),
     activityTypes: new Set([...ACTIVITY_TYPES.map((entry) => entry.id), "object"]),
     impressionTypes: new Set([...IMPRESSION_TYPES.map((entry) => entry.id), "object"]),
     impressionPerspective: "observer",
@@ -30,6 +31,7 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
 
   const content = document.createElement("div");
   content.className = "legend-filter__content";
+  const toggle = root.querySelector(".legend-filter__toggle") || makePanelToggle();
   const tabList = makeTabList();
   const filterPanel = document.createElement("div");
   filterPanel.className = "legend-filter__panel legend-filter__panel--filter";
@@ -42,29 +44,26 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
   visualPanel.hidden = true;
   const codeSelector = document.createElement("div");
   codeSelector.className = "legend-filter__code-selector";
+  if (!document.getElementById("cube-pi-n")) {
+    const template = document.createElement("template");
+    template.innerHTML = symbols;
+    document.body.append(template.content);
+  }
   codeSelector.append(
-    makeOptionGroup("AGE", ageKeys.map((value) => ({
+    makeOptionGroup("GEN", ageKeys.map((value) => ({
       name: "age-category",
       value,
-      label: value,
-      range: getAgeRange(value),
-      title: getCategoryHelp(value),
-      color: categories[value].color,
-    })), "age"),
+      label: AGE_STYLES[value].label,
+      icon: value === "C" ? "c" : "n",
+      iconColor: AGE_STYLES[value].color,
+      color: AGE_STYLES[value].color,
+    })), "survey-age"),
     makeOptionGroup("GROUP", groupKeys.map((value) => ({
       name: "group-category",
       value,
-      label: value,
-      title: getCategoryHelp(value),
-      color: categories[value]?.color || "#397d9f",
-      shape: getCategoryShape(value),
-    })), "group"),
-    makeOptionGroup("GEN", [
-      { name: "gender", value: "M", label: "M", title: "男性", shape: "m" },
-      { name: "gender", value: "F", label: "F", title: "女性", shape: "f" },
-      { name: "gender", value: "X", label: "X", title: "混合", shape: "x" },
-      { name: "gender", value: "U", label: "U", title: "不明", shape: "u" },
-    ], "gen"),
+      label: groupIcons[value]?.[0] ?? "物の記録",
+      icon: groupIcons[value]?.[1],
+    })), "survey-group"),
     makeCountRangeControl(),
     makeSearchControl(),
   );
@@ -86,7 +85,7 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
   });
   filterPanel.append(header, content);
   root.classList.remove("is-collapsed");
-  root.replaceChildren(tabList, filterPanel, visualPanel);
+  root.replaceChildren(toggle, tabList, filterPanel, visualPanel);
   const setActiveTab = (tabId) => {
     const nextTab = ["impression", "activity"].includes(tabId) ? tabId : "filter";
     activeTab = nextTab;
@@ -100,18 +99,36 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
       button.setAttribute("aria-expanded", String(selected && !root.classList.contains("is-stored")));
       button.tabIndex = selected ? 0 : -1;
     }
+    syncSettingsTabPosition();
   };
   const setStored = (stored) => {
     root.classList.toggle("is-stored", Boolean(stored));
+    toggle.setAttribute("aria-expanded", String(!stored));
+    toggle.setAttribute("aria-label", stored ? "フィルターを開く" : "フィルターを閉じる");
     for (const button of tabList.querySelectorAll("[data-filter-tab]")) {
       const expanded = !stored && button.dataset.filterTab === activeTab;
       button.setAttribute("aria-expanded", String(expanded));
     }
+    syncSettingsTabPosition();
+  };
+  const syncSettingsTabPosition = () => {
+    const settingsTab = document.querySelector(".toolbar-menu--settings");
+    if (!settingsTab) return;
+    if (root.classList.contains("is-stored")) {
+      settingsTab.style.removeProperty("top");
+      return;
+    }
+    settingsTab.style.top = `${root.offsetTop + root.offsetHeight + 8}px`;
   };
   setActiveTab(activeTab);
   setStored(root.classList.contains("is-stored"));
+  window.addEventListener("resize", syncSettingsTabPosition);
   syncCountRangeUi(root);
   root.addEventListener("click", (event) => {
+    if (event.target.closest(".legend-filter__toggle")) {
+      setStored(!root.classList.contains("is-stored"));
+      return;
+    }
     const tab = event.target.closest("[data-filter-tab]");
     if (tab && root.contains(tab)) {
       const sameOpenTab = tab.dataset.filterTab === activeTab && !root.classList.contains("is-stored");
@@ -120,6 +137,14 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
         setActiveTab(tab.dataset.filterTab);
         setStored(false);
       }
+      return;
+    }
+    const reset = event.target.closest(".legend-filter__reset-group");
+    if (reset) {
+      for (const input of reset.closest(".legend-filter__group").querySelectorAll('input[type="checkbox"]')) {
+        input.checked = true;
+      }
+      handleChange();
       return;
     }
     const option = event.target.closest(".legend-filter__option");
@@ -179,13 +204,26 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
   };
 }
 
+function makePanelToggle() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "legend-filter__toggle";
+  button.setAttribute("aria-controls", "legend-filter");
+
+  const icon = document.createElement("span");
+  icon.className = "legend-filter__toggle-icon";
+  icon.setAttribute("aria-hidden", "true");
+  button.append(icon);
+  return button;
+}
+
 function makeTabList() {
   const tabs = document.createElement("nav");
   tabs.className = "legend-filter__tabs";
   tabs.setAttribute("aria-label", "絞り込みとデータ色の切り替え");
   tabs.setAttribute("role", "tablist");
   const definitions = [
-    { id: "filter", label: "年齢", markerMode: "attribute" },
+    { id: "filter", label: "GEN", markerMode: "attribute" },
     { id: "impression", label: "感情", markerMode: "impression" },
     { id: "activity", label: "行動", markerMode: "activity" },
   ];
@@ -229,6 +267,14 @@ function makeOptionGroup(title, options, variant = "") {
 
   const heading = document.createElement("b");
   heading.textContent = title;
+  if (variant === "survey-age" || variant === "survey-group") {
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "legend-filter__reset-group";
+    reset.title = "すべて選択";
+    reset.setAttribute("aria-label", title + "をすべて選択");
+    heading.append(reset);
+  }
   group.append(heading);
 
   for (const option of options) {
@@ -247,8 +293,19 @@ function makeOptionGroup(title, options, variant = "") {
 
     const text = document.createElement("span");
     text.textContent = option.label;
+    if (option.icon) text.prepend(pictogram(option.icon, option.iconColor));
     label.append(input, text);
-    if (variant === "age") {
+    if (variant === "age" && !option.icon) {
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icon.setAttribute("viewBox", "0 0 20 44");
+      icon.setAttribute("width", "10");
+      icon.setAttribute("height", "22");
+      icon.setAttribute("aria-hidden", "true");
+      icon.setAttribute("fill", option.color);
+      icon.innerHTML = option.value === "C"
+        ? '<circle cx="10" cy="19" r="3.6"/><rect x="5" y="24" width="10" height="11" rx="2.6"/><rect x="6.2" y="33" width="3.3" height="10" rx="1.3"/><rect x="10.5" y="33" width="3.3" height="10" rx="1.3"/>'
+        : '<circle cx="10" cy="5" r="4.3"/><rect x="3.5" y="11" width="13" height="15" rx="3.2"/><rect x="5" y="24" width="4.3" height="19" rx="1.6"/><rect x="10.7" y="24" width="4.3" height="19" rx="1.6"/>';
+      text.replaceChildren(icon);
       const range = document.createElement("small");
       range.textContent = option.range;
       label.append(range);
@@ -297,7 +354,6 @@ function makeDescription() {
 function syncStateFromUi(state, root) {
   state.ageCategories = getCheckedValues(root, "age-category");
   state.groupCategories = getCheckedValues(root, "group-category");
-  state.genders = getCheckedValues(root, "gender");
   state.minCount = Number(root.querySelector('[name="min-count"]')?.value || 0);
   const maximum = Number(root.querySelector('[name="max-count"]')?.value || 30);
   state.maxCount = maximum >= 30 ? Infinity : maximum;

@@ -14,6 +14,15 @@ export const GAME_STYLE = Object.freeze({
   maxMetalness: 0.18,
 });
 
+export const TERRACE_NIGHT = Object.freeze({
+  filter: "saturate(0.86) contrast(1.03)",
+  background: "#090f1a",
+  skyColor: "#9cbfff",
+  groundColor: "#62718f",
+  sunColor: "#ffe4c1",
+  fogColor: "#252f46",
+});
+
 export function gameFogRange(radius) {
   const safeRadius = Number.isFinite(radius) && radius > 0 ? radius : 1;
   return { near: safeRadius * 3, far: safeRadius * 10 };

@@ -36,21 +36,21 @@ const INDEX_GROUPS = {
 };
 
 const BADGE_ANCHORS = {
-  "マップ表示切替": ".toolbar-menu__panel--mode",
-  "統計画面": ".toolbar-menu__panel--mode",
+  "マップ表示切替": ".toolbar-menu--settings .toolbar-menu__toggle",
+  "統計画面": "#statistics-link",
 };
 
 const HINTS = [
   { target: "#legend-filter", title: "絞り込み", description: "条件に一致する観察データだけを地図・カード・タイムラインへ反映します。", usage: [usage("クリック", "右タブ「年齢」", "年齢表示へ切り替え、年齢・グループ・性別・人数・検索の絞り込みを開きます。"), usage("クリック", "右タブ「感情／行動」", "対応する色の凡例と絞り込みを開きます。行動では滞在行動をルートの色、観察密度を濃さで表示します。"), usage("クリック", "感情／行動タブの色項目", "最初のクリックで一種類だけを表示し、追加クリックで複数選択します。最後の一種類を再クリックすると全表示へ戻ります。"), usage("再クリック", "現在開いている右タブ", "フィルターパネルを画面外へ閉じます。"), usage("クリック", "フィルター上段", "AGE・GROUP・GENのコードを選択します。選択中の一つを再クリックすると同じ分類を全表示します。"), usage("ドラッグ", "COUNT", "左右のつまみで表示する人数範囲を指定します。"), usage("文字入力", "SEARCH", "コード・時間帯・説明文などをキーワード検索します。"), usage("クリック", "ヘッダー右側「全表示」", "すべての絞り込み条件と時間帯表示を初期状態へ戻します。")], placement: "right" },
   { target: "#scene", title: "スペースタイムキューブ", description: "地図上の位置と、時間＝高さで観察データを確認する中心画面です。", usage: [usage("ドラッグ", "マップ上", "視点を回転します。"), usage("右ドラッグ", "マップ上", "視点を平行移動します。"), usage("ホイール", "マップ上", "地図を拡大・縮小します。"), usage("カーソル / クリック", "データアイコン", "対象を強調し、選択するとカードと座標を表示します。"), usage("カーソル / クリック", "ルート線", "対象を強調し、選択すると担当者・件数・データ割合を表示します。")], placement: "center", highlight: false },
-  { target: "#statistics-link", title: "統計画面", description: "集計・比較グラフの専用画面を開きます。", usage: [usage("クリック", "MODE → STATISTICS", "独立した統計画面へ移動します。"), usage("戻る", "統計画面右上", "スペースタイムキューブへ戻ります。"), usage("右クリック", "上部バー", "常時表示と自動収納を切り替えます。")], placement: "bottom", offsetX: -105 },
-  { target: ".view-toggle", title: "マップ表示切替", description: "視点と観察データの表現を切り替えます。", usage: [usage("クリック", "MODE → MAP VIEW → 3D", "立体マップと時間＝高さの表示へ切り替えます。"), usage("クリック", "MODE → MAP VIEW → 2D", "上方から場所を確認しやすい表示へ切り替えます。"), usage("クリック", "右タブ「年齢」", "年齢を色、性別・性別混合・カップル・不明を形で表します。"), usage("クリック", "右タブ「行動」", "滞在行動をルートの色、観察密度を濃さ、移動方向と人数を矢印で表します。鮮やかな断面の帯はGPS記録の再生位置です。"), usage("クリック", "右タブ「感情」", "18–20・20–22・22–24時の3箱に、座標ごとの感情を液体の塊として表示。記録が多い場所ほど大きく濃くなります。液体の揺れは演出です。"), usage("クリック", "感情タブ上部の2つの切替", "観察者の感情と観察対象の感情を切り替えます。文面からの仮分類で、対象の感情は様子からの推定。各視点の色の絞込を別々に保持します。"), usage("右クリック", "上部バー", "常時表示と自動収納を切り替えます。")], placement: "bottom", offsetY: 58, detailOffsetX: -26 },
+  { target: "#statistics-link", title: "統計画面", description: "集計・比較グラフの専用画面を開きます。", usage: [usage("クリック", "右上の統計アイコン", "独立した統計画面へ移動します。"), usage("戻る", "統計画面右上", "スペースタイムキューブへ戻ります。"), usage("右クリック", "上部バー", "常時表示と自動収納を切り替えます。")], placement: "bottom", offsetX: -105 },
+  { target: ".toolbar-menu--settings .toolbar-menu__toggle", title: "マップ表示切替", description: "視点と観察データの表現を切り替えます。", usage: [usage("クリック", "SETTINGS → MAP VIEW → 3D", "立体マップと時間＝高さの表示へ切り替えます。"), usage("クリック", "SETTINGS → MAP VIEW → 2D", "上方から場所を確認しやすい表示へ切り替えます。"), usage("クリック", "右タブ「年齢」", "年齢を色、性別・性別混合・カップル・不明を形で表します。"), usage("クリック", "右タブ「行動」", "滞在行動をルートの色、観察密度を濃さ、移動方向と人数を矢印で表します。鮮やかな断面の帯はGPS記録の再生位置です。"), usage("クリック", "右タブ「感情」", "18–20・20–22・22–24時の3箱に、座標ごとの感情を液体の塊として表示。記録が多い場所ほど大きく濃くなります。液体の揺れは演出です。"), usage("クリック", "感情タブ上部の2つの切替", "観察者の感情と観察対象の感情を切り替えます。文面からの仮分類で、対象の感情は様子からの推定。各視点の色の絞込を別々に保持します。"), usage("右クリック", "上部バー", "常時表示と自動収納を切り替えます。")], placement: "bottom", offsetY: 0 },
   { target: "#memo-panel", title: "カードデック", description: "観察データを新しい順に並べ、記録内容を表示します。", usage: [usage("カーソル", "カード", "対象カードと近くのカードを拡大します。"), usage("クリック", "カード", "データを選択して該当位置へ移動します。再クリックで選択解除します。"), usage("↑ / ↓", "キーボード", "前後のカードへフォーカスを移動します。"), usage("Enter", "キーボード", "フォーカス中のカードを選択・解除します。"), usage("クリック", "マップ上のデータアイコン", "対応するカードを選択します。")], placement: "left", offsetY: 155 },
   { target: "#memo-panel-storage", title: "カード収納", description: "カードデックを画面外へ収納し、地図の表示範囲を広げます。", usage: [usage("クリック", "バー先端の三角形", "カードデックとバーを画面外へ収納します。"), usage("クリック", "収納後の三角形", "カードデックとバーを再表示します。"), usage("収納中", "カードデック", "マウス・キーボードによるカード操作を停止します。")], placement: "left", offsetY: -64 },
   { target: "#play-toggle", title: "再生ボタン", description: "タイムラインの再生・一時停止・リピートを操作します。", usage: [usage("クリック / Space", "再生・一時停止ボタン / キーボード", "再生と一時停止を切り替えます。"), usage("クリック / Space", "再生終了後のリピートボタン / キーボード", "時刻を先頭へ戻して再生します。"), usage("← / →", "キーボード", "18–20、20–22、22–24の区分単位で巻き戻し・スキップします。")], placement: "top", offsetX: 80 },
   { target: ".time-track-shell", title: "シークバー", description: "表示時刻の移動と時間範囲の選択を行います。", usage: [usage("ドラッグ", "時刻つまみ", "表示時刻を移動します。"), usage("ダブルクリック", "時刻つまみ", "二つ目のつまみを作り、時間範囲を選択します。"), usage("ダブルクリック", "つまみ / 青い範囲バー", "つまみを一つへ戻します。"), usage("ドラッグ", "青い範囲バー", "選択時間幅を保ったまま二つのつまみを動かします。"), usage("Shift＋クリック", "二つの時刻つまみ", "再生で動かすつまみを選択します。"), usage("クリック", "レイソル / テラス", "表示する場所を個別に選択・解除します。")], placement: "top", offsetX: 25 },
-  { target: ".speed-control", title: "スピードバー", description: "タイムラインの再生速度を調整します。", usage: [usage("ドラッグ", "SPEEDスライダー", "0.25倍から2倍までの再生速度を変更します。"), usage("確認", "SPEED右側の数値", "現在の再生倍率を確認します。")], placement: "top", offsetX: -48, offsetY: -62 },
-  { target: "#timeline-minimize", title: "タイムライン収納", description: "タイムラインを小さくしてマップの表示範囲を広げます。", usage: [usage("クリック", "タイムライン右端「−」", "タイムラインを最小化します。"), usage("クリック", "最小化後のボタン", "タイムラインを元の大きさへ戻します。")], placement: "left", offsetX: -8, offsetY: -62 },
+  { target: ".speed-dial", title: "スピードバー", description: "タイムラインの再生速度を調整します。", usage: [usage("クリック／ドラッグ", "速度メーターの円弧", "0.25倍から2倍までの再生速度を変更します。"), usage("確認", "メーター内の数値", "現在の再生倍率を確認します。")], placement: "top", offsetX: -48, offsetY: -62 },
+  { target: "#timeline-minimize", title: "タイムライン収納", description: "タイムラインを右に収納してマップの表示範囲を広げます。", usage: [usage("クリック", "右端のTIMELINEタブ", "タイムラインを右に収納します。"), usage("クリック", "収納中のTIMELINEタブ", "タイムラインを元の大きさへ戻します。")], placement: "left", offsetX: -8, offsetY: -62 },
   { target: ".timeline-instruments", title: "時刻・方角・速度", description: "現在時刻、カメラの方角、タイムラインの再生速度を表示します。", usage: [usage("確認", "アナログ時計", "タイムラインの現在時刻を確認します。"), usage("確認", "コンパス", "カメラ視点が向いている方角を確認します。"), usage("確認", "速度計", "現在のタイムライン再生速度を確認します。")], placement: "top", offsetY: -8 },
   { target: ".data-code-guide", title: "コード説明・担当者", description: "データコードの意味と、各ルートの担当者を確認します。", usage: [usage("クリック", "担当者ボタン", "選んだ担当者のデータを表示します。複数人を同時に選択できます。"), usage("再クリック", "選択中の担当者ボタン", "その担当者を表示対象から外します。"), usage("連続クリック", "「全員」ボタン", "初期担当者・全担当者・追加データを含む全担当者へ順番に切り替えます。"), usage("右クリック", "下部バー", "常時表示と自動収納を切り替えます。自動収納中は画面下端へカーソルを合わせると表示します。")], placement: "top", offsetX: 230 },
 ]
@@ -119,16 +119,16 @@ const HINT_ENGLISH = {
     title: "Speed bar",
     description: "Adjusts the timeline playback speed.",
     usage: [
-      usage("Drag", "SPEED slider", "Change playback speed from 0.25× to 2×."),
+      usage("Click / drag", "Speed dial arc", "Change playback speed from 0.25× to 2×."),
       usage("Check", "Value beside SPEED", "Read the current playback speed."),
     ],
   },
   "タイムライン収納": {
     title: "Timeline storage",
-    description: "Minimizes the timeline to increase the visible map area.",
+    description: "Slides the timeline to the right to increase the visible map area.",
     usage: [
-      usage("Click", "Minus button at timeline right", "Minimize the timeline."),
-      usage("Click", "Button while minimized", "Restore the timeline."),
+      usage("Click", "TIMELINE tab on the right", "Slide the timeline out to the right."),
+      usage("Click", "TIMELINE tab while closed", "Restore the timeline."),
     ],
   },
   "時刻・方角・速度": {
@@ -144,8 +144,8 @@ const HINT_ENGLISH = {
     title: "Map display",
     description: "Switches the map view. Data colors are selected from the filter tabs.",
     usage: [
-      usage("Click", "MODE → MAP VIEW → 3D", "Switch to the 3D map with time represented as height."),
-      usage("Click", "MODE → MAP VIEW → 2D", "Switch to a top view that makes locations easier to compare."),
+      usage("Click", "SETTINGS → MAP VIEW → 3D", "Switch to the 3D map with time represented as height."),
+      usage("Click", "SETTINGS → MAP VIEW → 2D", "Switch to a top view that makes locations easier to compare."),
       usage("Click", "Right AGE tab", "Color icons by age and use shapes for male, female, mixed gender, couples, and unknown gender."),
       usage("Click", "Right ACT. tab", "Color icons by activities such as conversation, waiting, eating, and phone use."),
       usage("Click", "Right MOOD tab", "Color icons by positive, neutral, negative, or unclassified observer impressions."),
@@ -156,7 +156,7 @@ const HINT_ENGLISH = {
     title: "Statistics",
     description: "Opens the dedicated dashboard for aggregation and comparison charts.",
     usage: [
-      usage("Click", "MODE → STATISTICS", "Open the separate statistics screen."),
+      usage("Click", "Statistics icon in the top bar", "Open the separate statistics screen."),
       usage("Back", "Top-right of statistics screen", "Return to the time-space map."),
       usage("Right-click", "Top bar", "Toggle pinned display and automatic hiding."),
     ],

@@ -47,7 +47,7 @@ export function createTimelineKeyboard({
 
 function isEditableTarget(target) {
   return target instanceof Element
-    && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+    && Boolean(target.closest("input, textarea, select, #cube-overview, #cube-fieldwork, #clock-control, [contenteditable='true']"));
 }
 
 function releaseButtonFocus() {
