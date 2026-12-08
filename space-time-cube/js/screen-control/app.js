@@ -17,8 +17,7 @@ import {
   TIME_START_HOUR,
 } from "./settings.js?v=20261028-02";
 import { PUBLIC_SURVEY_DATE, ROUTE_SOURCES } from "../../../backend/surveyConfig.js?v=20261025-01";
-import { createLegendFilter } from "../filters/filter-panel.js?v=20261124-tabs7";
-import { createTimePeriodFilter } from "../timeline/time-period-filter.js?v=20261024-01";
+import { createLegendFilter } from "../filters/filter-panel.js?v=reset-icon1";
 import { createTimelineInstruments } from "../timeline/instruments.js?v=segment-clock1";
 import { create2DMapController } from "./map-2d.js?v=20260809-31";
 import { createMemoTopDownView } from "../data-display/memo-top-down-view.js?v=20261117-orbit2";
@@ -31,7 +30,7 @@ import { createPanelStorage } from "../header-footer/panel-storage.js?v=20261123
 import { createTaskbarVisibility } from "../header-footer/taskbar-visibility.js?v=20260801-02";
 import { createHintMode } from "../hint-mode/hint-mode.js?v=20261029-08";
 import { createToolbarMenus } from "../header-footer/toolbar-menus.js?v=20261124-language1";
-import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=20261029-db2";
+import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=gen-color1";
 import { createImpressionVolume } from "../impression-visualization/impression-volume.js?v=20261029-perf1";
 import { getPerspectiveImpressionType } from "../impression-visualization/emotion-perspective.js?v=20261029-db1";
 import { createActivityFlow } from "../movement-visualization/activity-flow.js?v=20261109-dots1";
@@ -78,7 +77,6 @@ const legendFilterRoot = document.querySelector("#legend-filter");
 const analogClock = document.querySelector("#analog-clock");
 const compassCard = document.querySelector("#compass-card");
 const speedEngine = document.querySelector("#speed-engine");
-const timePeriodList = document.querySelector("#time-period-list");
 const routeSummaryRoot = document.querySelector("#route-summary");
 const siteResetButton = document.querySelector("#site-reset");
 const topTaskbar = document.querySelector(".top-taskbar");
@@ -128,7 +126,6 @@ let selectionHaloTexture = null;
 let legendFilter = null;
 let filterStoredBeforeHint = true;
 let filterTabBeforeHint = "filter";
-let timePeriodFilter = null;
 let elapsedRouteLines = [];
 let elapsedCurtains = [];
 let playStartMs = 0;
@@ -495,7 +492,6 @@ async function loadGpx() {
     onChange: applyFilters,
     onSourcesReset: () => {
       markerDisplayModeController?.resetFilters({ notify: false });
-      timePeriodFilter?.selectAll({ notify: false });
       setHighlightedTimeSegments([0, 1, 2]);
     },
   });
@@ -522,16 +518,8 @@ async function loadGpx() {
       legendFilter?.setVisualCategories(mode, selectedIds, perspective);
     },
   });
-  timePeriodFilter = createTimePeriodFilter({
-    root: timePeriodList,
-    onChange: ({ segmentIndexes }) => {
-      setHighlightedTimeSegments(segmentIndexes);
-      applyFilters();
-    },
-  });
-  setHighlightedTimeSegments(timePeriodFilter.getSelection().segmentIndexes);
   applyFilters();
-  legendFilter.updateCount(memoPoints.filter((memo) => timePeriodFilter?.matches(memo) ?? true));
+  legendFilter.updateCount(memoPoints);
   renderTimelineMarkers();
   updateCameraVisualDensity();
   focusCameraOnRoute();
@@ -1221,7 +1209,7 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
     currentTime,
     rangeStart: rangeStartTime,
     matches: memoFilterCache.has,
-    isTrackVisible: (track) => sourceIsVisible(track.sourceId) && (timePeriodFilter?.matches({ time: currentTime }) ?? true),
+    isTrackVisible: (track) => sourceIsVisible(track.sourceId),
   });
   impressionVolume?.update({ mode: lapMode ? null : markerVisualMode, currentTime, rangeStart: rangeStartTime, matches: memoFilterCache.has });
 }
@@ -1322,8 +1310,7 @@ function getCurrentObservationVisual(memo) {
 }
 
 function memoMatchesFilters(memo) {
-  return (legendFilter?.matches(memo) ?? true)
-    && (timePeriodFilter?.matches(memo) ?? true);
+  return legendFilter?.matches(memo) ?? true;
 }
 
 function sourceIsVisible(sourceId) {
@@ -1332,12 +1319,10 @@ function sourceIsVisible(sourceId) {
 
 function applyFilters() {
   memoFilterCache.invalidate();
-  legendFilter?.updateCount(
-    memoPoints.filter((memo) => timePeriodFilter?.matches(memo) ?? true),
-  );
+  legendFilter?.updateCount(memoPoints);
   updateCurtainFilterStyles();
   renderTimelineMarkers();
-  updateTimeline(Number(timeSlider.value));
+  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
 }
 
 function refreshObservationVisuals() {

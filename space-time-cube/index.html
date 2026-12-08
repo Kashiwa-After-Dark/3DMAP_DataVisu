@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru&family=Ubuntu&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=range-minimal1" />
+    <link rel="stylesheet" href="./style.css?v=emotion-tabs1" />
     <style>#memo-list .memo-item.is-current { outline: 2px solid #72c7dc; outline-offset: -2px; }</style>
     <script type="importmap">
       {
@@ -141,7 +141,7 @@
         <div class="instrument">
           <div id="clock-control">
             <section id="range-clock" aria-label="開始・終了時刻" style="position:relative">
-              <button type="button" data-clock="reset" aria-label="時間範囲を18:00から24:00に戻す" title="時間範囲をリセット" style="position:absolute;right:0;bottom:calc(100% + 2px)">↺</button>
+              <button type="button" data-clock="reset" aria-label="時間範囲を18:00から24:00に戻す" title="時間範囲をリセット" style="position:absolute;right:0;bottom:calc(100% + 2px)"></button>
               <div style="display:flex;align-items:center;justify-content:center;gap:.35rem">
                 <div style="display:grid;gap:.2rem">START
                   <button type="button" data-clock="start" value="300" aria-label="開始時刻を5分進める">▲</button>
@@ -238,16 +238,15 @@
         </datalist>
       </section>
       <section class="data-code-guide" aria-label="データコード説明">
-        <div class="data-code-guide__group"><b>AGE</b> C 中学生以下 / H 高校生 / U 大学生 / Y 若い社会人 / A 中高年 / S 高齢者</div>
-        <div class="data-code-guide__group"><b>GROUP</b> B 1人 / G グループ / BG 男女 / GG 同性 / XG 混合 / CP カップル / FM 家族 / MX 属性混合 / UN 不明 / OBJ 物</div>
-        <div class="data-code-guide__group"><b>GEN</b> M 男性 / F 女性 / X 男女混合 / U 不明</div>
-        <div class="data-code-guide__group data-code-guide__group--periods">
-          <b>時間帯</b>
-          <div id="time-period-list" class="time-period-list" aria-label="時間帯で絞り込み"></div>
+        <div class="data-code-guide__group gen-guide"><b>GEN</b>
+          <span><i class="legend-filter__option" data-shape="m" aria-hidden="true"><span>M</span></i>男性</span>
+          <span><i class="legend-filter__option" data-shape="f" aria-hidden="true"><span>F</span></i>女性</span>
+          <span><i class="legend-filter__option" data-shape="x" aria-hidden="true"><span>X</span></i>男女混合</span>
+          <span><i class="legend-filter__option" data-shape="u" aria-hidden="true"><span>U</span></i>不明</span>
         </div>
       </section>
     </main>
 
-    <script type="module" src="./js/screen-control/app.js?v=range-hold4"></script>
+    <script type="module" src="./js/screen-control/app.js?v=reset-icon1"></script>
   </body>
 </html>

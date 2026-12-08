@@ -92,7 +92,7 @@ export function createMarkerDisplayMode({ root, tabs = [], onChange, onFilterCha
 
 function renderLegend({ root, mode, selected, onToggle, flowLegend, impressionLegend, perspective, onPerspective }) {
   const title = document.createElement("b");
-  title.textContent = mode === "activity" ? "行動の色" : mode === "impression" ? EMOTION_PERSPECTIVES.find((entry) => entry.id === perspective).label : "年齢の色";
+  title.textContent = mode === "activity" ? "行動の色" : mode === "impression" ? EMOTION_PERSPECTIVES.find((entry) => entry.id === perspective).label : "GENの色";
   const list = document.createElement("div");
   list.className = "marker-color-legend";
   const entries = getLegendEntries(mode);

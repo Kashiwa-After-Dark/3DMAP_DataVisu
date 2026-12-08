@@ -1568,6 +1568,47 @@ body.is-hint-mode #hint-mode {
 .legend-filter__group--gen {
   grid-template-columns: 38px repeat(4, minmax(0, 1fr));
 }
+.legend-filter__reset-group {
+  margin-inline-start: 2px;
+}
+.legend-filter__reset-group,
+#range-clock button[data-clock="reset"] {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #72c7dc;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.legend-filter__reset-group::before,
+#play-toggle.is-ended .play-toggle__icon,
+#range-clock button[data-clock="reset"]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10a8 8 0 1 0 0 5M20 4v6h-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.legend-filter__reset-group:hover,
+.legend-filter__reset-group:focus-visible,
+#range-clock button[data-clock="reset"]:hover,
+#range-clock button[data-clock="reset"]:focus-visible {
+  color: #a6e5f3;
+}
+.legend-filter__group:is(.legend-filter__group--survey-age, .legend-filter__group--survey-group) {
+  display: flex;
+  flex-wrap: wrap;
+}
+.legend-filter__group:is(.legend-filter__group--survey-age, .legend-filter__group--survey-group) > b {
+  flex-basis: 100%;
+  font-size: 11px;
+}
 .legend-filter__option {
   --legend-color: var(--map-blue);
   position: relative;
@@ -1702,6 +1743,39 @@ body.is-hint-mode #hint-mode {
   background: transparent;
   box-shadow: none;
   opacity: 0.55;
+}
+.legend-filter__group:is(.legend-filter__group--survey-age, .legend-filter__group--survey-group) .legend-filter__option {
+  width: auto;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 3px;
+  border: 1px solid #72c7dc;
+  border-radius: 4px;
+  background: #122c3d;
+  box-shadow: none;
+}
+.legend-filter__group:is(.legend-filter__group--survey-age, .legend-filter__group--survey-group) .legend-filter__option:has(input:not(:checked)) {
+  opacity: 1;
+  background: transparent;
+  border-color: #435969;
+  box-shadow: none;
+}
+.legend-filter__group:is(.legend-filter__group--survey-age, .legend-filter__group--survey-group) .legend-filter__option > span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #edf7fa;
+}
+.legend-filter__group:is(.legend-filter__group--survey-age, .legend-filter__group--survey-group) .legend-filter__option svg {
+  width: auto;
+  height: 14px;
+}
+.legend-filter__group--survey-age .legend-filter__option:has(input:checked) {
+  background: color-mix(in srgb, var(--legend-color) 37%, #07131f);
+  border-color: var(--legend-color);
+}
+.legend-filter__group--survey-age .legend-filter__option:has(input:not(:checked)) {
+  background: color-mix(in srgb, var(--legend-color) 13%, #07131f);
 }
 .legend-filter__option:hover {
   filter: brightness(1.22);
@@ -2673,19 +2747,19 @@ body.is-hint-mode #hint-mode {
 #play-toggle.is-playing .play-toggle__icon::after {
   right: 1px;
 }
+#play-toggle.is-ended {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #72c7dc;
+}
+#play-toggle.is-ended:is(:hover, :focus-visible) {
+  color: #a6e5f3;
+}
 #play-toggle.is-ended .play-toggle__icon {
-  position: relative;
-  width: 24px;
-  height: 21px;
   margin-left: 0;
   border: 0;
-}
-#play-toggle.is-ended .play-toggle__icon::before {
-  position: absolute;
-  inset: 0;
-  color: #ffffff;
-  font: 400 25px/24px var(--ui-font);
-  content: "↻";
+  display: block;
 }
 #scene[data-map-view="2d"] {
   cursor: grab;
@@ -3589,9 +3663,17 @@ body.smart-city-trial #scene {
   height: 24px;
 }
 .smart-city-trial .legend-filter__option:has(input[value=OBJ]:checked) > span {
-  color: #07131f;
+  color: #edf7fa;
   text-shadow: none;
 }
+.gen-guide, .gen-guide > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gen-guide { flex-wrap: wrap; }
+.gen-guide .legend-filter__option { pointer-events: none; font-style: normal; }
+.gen-guide .legend-filter__option[data-shape=x] { margin-inline: 4px; }
 .smart-city-trial .memo-item {
   color: #edf7fa;
 }
@@ -3870,13 +3952,13 @@ body.smart-city-trial #scene {
 .emotion-perspective {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  margin-bottom: 10px;
+  gap: 3px 4px;
+  margin-bottom: 8px;
 }
 .emotion-perspective button {
   min-width: 0;
-  min-height: 32px;
-  padding: 5px 3px;
+  min-height: 26px;
+  padding: 3px 3px;
   border: 1px solid #456577;
   border-radius: 0;
   background: #0c1821;
