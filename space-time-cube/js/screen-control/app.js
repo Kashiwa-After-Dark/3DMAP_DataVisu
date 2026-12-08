@@ -781,9 +781,8 @@ function addTimeAxis() {
   const maxX = routeBounds.max.x + padding;
   const minZ = routeBounds.min.z - padding;
   const maxZ = routeBounds.max.z + padding;
-  const axisColor = MAP_BLUE_COLOR;
   const frameMaterial = new THREE.LineBasicMaterial({
-    color: axisColor,
+    color: 0xffffff,
     transparent: true,
     opacity: 0.22,
     depthWrite: false,
@@ -1228,7 +1227,6 @@ function syncActiveTimeSpacePeriod(seconds) {
   for (const level of timeAxisLevels) {
     const highlighted = periodIndex >= 0
       && (level.hour === periodStart || level.hour === periodEnd);
-    level.frame.material.color.setHex(highlighted ? 0x7dd3fc : MAP_BLUE_COLOR);
     level.frame.material.opacity = highlighted ? 0.78 : 0.22;
     level.label.userData.setEmphasized?.(highlighted);
     level.label.scale.copy(level.label.userData.baseScale).multiplyScalar(
