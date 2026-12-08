@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ファイル概要: 統計画面のHTML構造（ヘッダー、絞り込みバー、状態表示、集計の表示領域）を定義する。 -->
+<!-- ファイル概要: 統計画面のHTML構造（上部バー、ページ切り替え、画面遷移ボタン、集計の表示領域）を定義する。 -->
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
@@ -9,28 +9,17 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru&family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=20261124-stats8" />
+    <link rel="stylesheet" href="./style.css?v=20261208-pages1" />
   </head>
   <body>
     <a class="skip-link" href="#statistics-main" data-i18n="skip">本文へ移動</a>
 
-    <header class="site-header">
+    <header class="app-bar">
       <div class="site-header__title">
         <span class="site-header__brand" data-i18n="brand">KASHIWA AFTER DARK</span>
         <h1 data-i18n="title">統計</h1>
         <p id="survey-date" class="site-header__date">調査日 2026-10-23</p>
       </div>
-      <nav class="site-nav" aria-label="画面切り替え" data-i18n-aria="navLabel">
-        <a href="../space-time-cube/" data-i18n="navCube">スペースタイムキューブ</a>
-        <a href="../terrace-visualization/" data-i18n="navTerrace">テラス</a>
-        <button id="export-csv" class="button button--ghost" type="button" data-i18n="csv" disabled>集計CSV</button>
-        <button id="language-toggle" class="language-toggle" type="button" aria-pressed="false" aria-label="Switch to English" data-language="ja">
-          <span data-language-option="ja">JA</span><i aria-hidden="true">/</i><span data-language-option="en">EN</span>
-        </button>
-      </nav>
-    </header>
-
-    <div class="sticky-top">
       <div class="filter-bar" role="region" aria-label="表示の絞り込み" data-i18n-aria="filterBar">
         <div id="view-switch" class="segmented segmented--view" role="group" aria-label="記録の種類" data-i18n-aria="recordType">
           <button type="button" data-view="people" aria-pressed="true" data-i18n="people">人</button>
@@ -46,13 +35,37 @@
           </div>
         </div>
       </div>
-    </div>
+      <div class="app-bar__tools">
+        <button id="export-csv" class="button button--ghost" type="button" data-i18n="csv" disabled>集計CSV</button>
+        <button id="language-toggle" class="language-toggle" type="button" aria-pressed="false" aria-label="Switch to English" data-language="ja">
+          <span data-language-option="ja">JA</span><i aria-hidden="true">/</i><span data-language-option="en">EN</span>
+        </button>
+      </div>
+    </header>
+
+    <nav id="page-tabs" class="page-tabs" aria-label="ページ切り替え" data-i18n-aria="pageNav"></nav>
+
+    <!-- 画面遷移ボタン：テラス画面と同じ Lucide のアイコン（route / box / chart-no-axes-combined、線幅1.5）をインラインSVGで置く -->
+    <nav class="screen-nav" aria-label="画面切り替え" data-i18n-aria="navLabel">
+      <a href="../space-time-cube/" title="ルートヒストリー">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3" /><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" /><circle cx="18" cy="5" r="3" /></svg>
+        <span data-i18n="navRoute">ルート履歴</span>
+      </a>
+      <a href="../terrace-visualization/" title="テラス">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>
+        <span data-i18n="navTerrace">テラス</span>
+      </a>
+      <a href="./" aria-current="page" title="統計">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16v5" /><path d="M16 14v7" /><path d="M20 10v11" /><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15" /><path d="M4 18v3" /><path d="M8 14v7" /></svg>
+        <span data-i18n="title">統計</span>
+      </a>
+    </nav>
 
     <main id="statistics-main" class="statistics-main" tabindex="-1">
       <div id="statistics-status" class="statistics-status" role="status" aria-live="polite"></div>
       <div id="statistics-content" class="statistics-content"></div>
     </main>
 
-    <script type="module" src="./statistics.js?v=20261124-stats8"></script>
+    <script type="module" src="./statistics.js?v=20261208-pages1"></script>
   </body>
 </html>

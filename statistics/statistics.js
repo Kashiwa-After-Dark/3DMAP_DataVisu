@@ -27,7 +27,7 @@ const VIEWS = ["people", "objects"];
 const SMALL_SAMPLE = 5;
 const MEMO_PAGE = 30;
 const WORD_LIMIT = 60;
-const RANK_LIMIT = 12;
+const RANK_LIMIT = 10;
 const BIN_MINUTES = 30;
 const BIN_COUNT = (6 * 60) / BIN_MINUTES;
 const PLAY_INTERVAL = 900;
@@ -35,9 +35,9 @@ const COLOR_MODES = ["impression", "activity", "age"];
 const MOTION_KEYS = ["standing", "sitting", "walking", "running", "cycling", "other", "UN"];
 const DIRECTION_KEYS = ["to_station", "from_station", "crossing", "mixed"];
 const SIZE_GROUP_KEYS = ["1", "2", "3-4", "5+"];
-const PLACE_DIMS = ["motion", "activity", "subject", "period"];
+const PLACE_DIMS = ["motion", "activity", "age", "impression", "period"];
 const PLACE_MIN = 8;
-const PLACE_ROWS = 10;
+const PLACE_ROWS = 8;
 
 const AGE_KEYS = ["C", "H", "U", "Y", "A", "S", "UN"];
 const GROUP_KEYS = ["B", "G", "BG", "GG", "XG", "CP", "FM", "MX", "UN"];
@@ -143,6 +143,31 @@ const I18N = {
     kpiPeopleNote: "人数が範囲で記録されている {n} 件は中間値で合計",
     secTime: "時間帯",
     q_time: "いつ、人が多かったか",
+    q_overview: "この夜のあらまし",
+    pgOverview: "概要",
+    pageNav: "ページ切り替え",
+    subNav: "このページのグラフ",
+    backToChart: "← 元のグラフに戻る",
+    tableView: "表で見る",
+    tipTotal: "合計",
+    tipOf: "{row} のうち",
+    tipWord: "{n} 件のメモに登場",
+    navRoute: "ルート履歴",
+    sPeriod: "時間帯別の合計",
+    sWho: "年齢・グループ",
+    sWhat: "行動・感情",
+    sMove: "動き・駅との向き",
+    sPicto: "組み合わせ",
+    sAgeSize: "年齢・人数",
+    sActSubject: "行動・見え方",
+    sSizeObserver: "人数別・観察者",
+    sMoreEmotion: "人数×行動・総合",
+    sPlaceChar: "過ごし方",
+    sPlaceTable: "人と物の比較",
+    sObjKinds: "種類・状態",
+    sObjFeel: "感じたこと",
+    placeDimAge: "年齢層",
+    placeDimImpression: "感じたこと",
     q_findings: "全体（18–24時）のデータから自動で計算しています",
     secFindings: "この夜わかったこと",
     moreCharts: "もっと詳しく見る（{n} 枚のグラフ）",
@@ -172,8 +197,8 @@ const I18N = {
     heroAll: "18〜24時",
     notesLabel: "数え方",
     pictTitle: "どんな組み合わせで来ていたか",
-    pictLegend: "青のズボン＝男性、オレンジのスカート＝女性。〇で囲んだ2人＝2人以上のグループ（紫の〇は男女混合、灰色の〇は年齢・属性が混ざった組）、間にハート＝カップル、親子＝家族。",
-    pictRow: "{n} 組・延べ約 {people} 人（平均 {avg} 人）",
+    pictLegend: "青のズボン＝男性、オレンジのスカート＝女性、〇＝2人以上のグループ（紫＝男女混合、灰＝年齢・属性混合）、ハート＝カップル、親子＝家族。",
+    pictRow: "約 {people} 人・平均 {avg} 人",
     pictNote: "グループの種類は調査アプリのコード（B / G / BG / GG / XG など）です。B・Gは全件が1人、BG・GG・XGは2人以上で、記録された性別と対応しているため、男性1人／女性1人／男性グループ／女性グループ／男女混合グループと表示しています。",
     secAttr: "属性",
     secActEmo: "行動・感情",
@@ -345,6 +370,31 @@ const I18N = {
     kpiPeopleNote: "{n} records with a count range are summed at the midpoint",
     secTime: "Time of night",
     q_time: "When were people around",
+    q_overview: "The night at a glance",
+    pgOverview: "Overview",
+    pageNav: "Pages",
+    subNav: "Charts on this page",
+    backToChart: "← Back to the chart",
+    tableView: "Show as table",
+    tipTotal: "Total",
+    tipOf: "of {row}",
+    tipWord: "in {n} notes",
+    navRoute: "Route history",
+    sPeriod: "Totals by time",
+    sWho: "Age & group",
+    sWhat: "Activity & emotion",
+    sMove: "Movement & direction",
+    sPicto: "Make-up",
+    sAgeSize: "Age & size",
+    sActSubject: "Activity & how they looked",
+    sSizeObserver: "By size & observer",
+    sMoreEmotion: "Size × activity & overall",
+    sPlaceChar: "How places are used",
+    sPlaceTable: "People vs objects",
+    sObjKinds: "Type & state",
+    sObjFeel: "Feelings",
+    placeDimAge: "Age",
+    placeDimImpression: "Feeling",
     q_findings: "Computed automatically from all data (18–24)",
     secFindings: "What we found that night",
     moreCharts: "More detail ({n} charts)",
@@ -375,7 +425,7 @@ const I18N = {
     notesLabel: "How this is counted",
     pictTitle: "Who came together",
     pictLegend: "Blue trousers = men, orange skirt = women. Two people in a circle = a group of two or more (purple circle: mixed gender, grey circle: mixed ages); a heart between two = couple; parent and child = family.",
-    pictRow: "{n} groups · ~{people} people (avg {avg})",
+    pictRow: "~{people} people · avg {avg}",
     pictNote: "Group types are the survey app's codes (B / G / BG / GG / XG …). B and G are always one person and BG, GG, XG two or more, matching the recorded gender, so they are shown as man alone, woman alone, group of men, group of women and mixed-gender group.",
     secAttr: "Attributes",
     secActEmo: "Activity & emotion",
@@ -556,8 +606,13 @@ const state = {
   memoQuery: "",
   colorMode: "impression",
   placeDim: "motion",
-  openMore: new Set(),
+  page: "overview",
+  sub: 0,
+  returnTo: null,
 };
+let currentPages = [];
+let hideTip = () => {};
+let chartLocation = new Map();
 let playTimer = 0;
 let playBins = [];
 let animateNext = true;
@@ -573,6 +628,7 @@ const elements = {
   langToggle: document.querySelector("#language-toggle"),
   csvButton: document.querySelector("#export-csv"),
   surveyDate: document.querySelector("#survey-date"),
+  tabs: document.querySelector("#page-tabs"),
 };
 
 const t = (key, vars = {}) => String(I18N[state.lang][key] ?? I18N.ja[key] ?? key)
@@ -727,6 +783,8 @@ function bindControls() {
     const button = event.target.closest("[data-view]");
     if (!button || button.dataset.view === state.view) return;
     state.view = button.dataset.view;
+    state.returnTo = null;
+    state.sub = 0;
     animateNext = true;
     state.drill = null;
     state.memoLimit = MEMO_PAGE;
@@ -786,12 +844,21 @@ function bindControls() {
     if (action.dataset.action === "png") exportPng(action.dataset.chart);
     if (action.dataset.action === "play") togglePlay();
     if (action.dataset.action === "goto") {
-      const target = document.getElementById(action.dataset.target);
-      const more = target?.closest("details.more");
-      if (more && !more.open) more.open = true;
-      target?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-      target?.querySelector("h3")?.setAttribute("tabindex", "-1");
-      target?.querySelector("h3")?.focus({ preventScroll: true });
+      const location = chartLocation.get(action.dataset.target);
+      if (location) {
+        state.returnTo = null;
+        goToPage(location.page, location.sub);
+        const heading = document.querySelector(`#${action.dataset.target} h3`);
+        heading?.setAttribute("tabindex", "-1");
+        heading?.focus();
+      }
+    }
+    if (action.dataset.action === "sub") goToPage(state.page, Number(action.dataset.sub));
+    if (action.dataset.action === "back" && state.returnTo) {
+      const { page, sub } = state.returnTo;
+      state.returnTo = null;
+      state.drill = null;
+      goToPage(page, sub);
     }
     if (action.dataset.action === "place-dim" && action.dataset.dim !== state.placeDim) {
       state.placeDim = action.dataset.dim;
@@ -804,13 +871,13 @@ function bindControls() {
       document.querySelector(`[data-action='color-mode'][data-mode='${state.colorMode}']`)?.focus();
     }
   });
-  elements.content.addEventListener("toggle", (event) => {
-    const more = event.target;
-    if (!(more instanceof HTMLDetailsElement) || !more.classList.contains("more")) return;
-    if (more.open) state.openMore.add(more.dataset.more);
-    else state.openMore.delete(more.dataset.more);
-    if (more.open) layoutWordCloud();
-  }, true);
+  elements.tabs.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-page]");
+    if (!button) return;
+    state.returnTo = null;
+    goToPage(button.dataset.page, 0);
+  });
+  bindTooltip();
   elements.content.addEventListener("input", (event) => {
     if (event.target.id !== "memo-search") return;
     state.memoQuery = event.target.value;
@@ -822,16 +889,65 @@ function bindControls() {
 function applyDrill(id) {
   const drill = drillRegistry.get(id);
   if (!drill) return;
+  if (state.page !== "memos") state.returnTo = { page: state.page, sub: state.sub };
   if (drill.view && drill.view !== state.view) {
     state.view = drill.view;
-    writeHash();
+    state.returnTo = null;
   }
   state.drill = drill;
   state.memoLimit = MEMO_PAGE;
+  goToPage("memos", 0);
+  document.querySelector("#memo-heading")?.focus();
+}
+
+function goToPage(page, sub = 0) {
+  state.page = page;
+  state.sub = sub;
+  animateNext = true;
+  writeHash();
   render();
-  const heading = document.querySelector("#memo-heading");
-  heading?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  heading?.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+/* ------------------------------------------------------------------
+ * カーソルを合わせたときの詳しい数字（data-tip を持つ要素に共通）
+ * ------------------------------------------------------------------ */
+function bindTooltip() {
+  const tip = document.createElement("div");
+  tip.className = "tip";
+  tip.setAttribute("role", "tooltip");
+  tip.hidden = true;
+  document.body.append(tip);
+  const place = (x, y) => {
+    const width = tip.offsetWidth;
+    const height = tip.offsetHeight;
+    tip.style.left = `${Math.max(8, Math.min(x + 14, window.innerWidth - width - 8))}px`;
+    tip.style.top = `${y + 18 + height > window.innerHeight ? Math.max(8, y - height - 12) : y + 18}px`;
+  };
+  const hide = () => { tip.hidden = true; };
+  hideTip = hide;
+  document.addEventListener("pointermove", (event) => {
+    const target = event.pointerType === "touch" ? null : event.target.closest?.("[data-tip]");
+    if (!target) {
+      hide();
+      return;
+    }
+    tip.textContent = target.dataset.tip;
+    tip.hidden = false;
+    place(event.clientX, event.clientY);
+  });
+  document.addEventListener("focusin", (event) => {
+    const target = event.target.closest?.("[data-tip]");
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    tip.textContent = target.dataset.tip;
+    tip.hidden = false;
+    place(rect.left, rect.bottom - 10);
+  });
+  document.addEventListener("focusout", hide);
+  document.addEventListener("pointerleave", hide);
+  window.addEventListener("scroll", hide, true);
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") hide(); });
 }
 
 function readHash() {
@@ -840,10 +956,12 @@ function readHash() {
   const period = params.get("period");
   state.view = VIEWS.includes(view) ? view : "people";
   state.period = PERIOD_IDS.includes(period) ? period : "all";
+  state.page = params.get("page") || "overview";
+  state.sub = Number.parseInt(params.get("sub") || "0", 10) || 0;
 }
 
 function writeHash() {
-  const params = new URLSearchParams({ view: state.view, period: state.period });
+  const params = new URLSearchParams({ view: state.view, period: state.period, page: state.page, sub: String(state.sub) });
   history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${params}`);
 }
 
@@ -862,6 +980,7 @@ function readInitialLanguage() {
  * ------------------------------------------------------------------ */
 function render() {
   stopPlay();
+  hideTip();
   drillRegistry = new Map();
   chartRegistry = new Map();
   document.documentElement.lang = state.lang;
@@ -880,6 +999,7 @@ function render() {
     if (button.dataset.period === "all") button.textContent = t("periodAll");
   }
   elements.csvButton.disabled = state.status !== "ready";
+  if (state.status !== "ready") elements.tabs.innerHTML = "";
 
   if (state.status === "loading") {
     elements.status.innerHTML = `<div class="state-card state-card--loading"><span class="spinner" aria-hidden="true"></span><p>${esc(t("loading", { date: PUBLIC_SURVEY_DATE }))}</p></div>`;
@@ -907,9 +1027,38 @@ function render() {
   elements.status.innerHTML = notes.length ? `<p class="status-note">${notes.map(esc).join(" ")}</p>` : "";
   elements.content.classList.toggle("is-entering", animateNext);
   animateNext = false;
-  sectionNumber = 0;
-  elements.content.innerHTML = `${state.view === "people" ? renderPeople() : renderObjects()}<p class="page-footnote">${esc(t("causalNote"))}</p>`;
+  // すべてのページを組み立て（CSV出力とグラフへのジャンプのため）、いまのページの1画面だけを表示する
+  currentPages = state.view === "people" ? peoplePages() : objectPages();
+  chartLocation = new Map();
+  for (const page of currentPages) page.screens.forEach((item, index) => item.ids.forEach((id) => chartLocation.set(id, { page: page.id, sub: index })));
+  const page = currentPages.find((item) => item.id === state.page) || currentPages[0];
+  state.page = page.id;
+  state.sub = Math.min(Math.max(state.sub, 0), page.screens.length - 1);
+  elements.tabs.innerHTML = currentPages.map((item) => `<button type="button" data-page="${item.id}" aria-pressed="${item.id === page.id}">${esc(item.title)}</button>`).join("");
+  const subNav = page.screens.length > 1 ? `
+    <div class="sub-tabs" role="group" aria-label="${esc(t("subNav"))}">
+      ${page.screens.map((item, index) => `<button type="button" data-action="sub" data-sub="${index}" aria-pressed="${index === state.sub}">${esc(item.label)}</button>`).join("")}
+    </div>` : "";
+  elements.content.innerHTML = `
+    <section class="page page--${page.id}" aria-labelledby="${page.id === "memos" ? "memo-heading" : "page-heading"}">
+      <header class="page__head">
+        <h2 id="${page.id === "memos" ? "memo-heading" : "page-heading"}" tabindex="-1"><span class="sec-title">${esc(page.title)}</span>${page.q ? `<span class="sec-q">${esc(page.q)}</span>` : ""}</h2>
+        ${page.id === "memos" && state.returnTo ? `<button type="button" class="button button--ghost" data-action="back">${esc(t("backToChart"))}</button>` : ""}
+        ${subNav}
+      </header>
+      ${page.screens[state.sub].html}
+      <p class="page-footnote">${esc(t("causalNote"))}</p>
+    </section>`;
   layoutWordCloud();
+}
+
+function screen(labelText, panels, columns) {
+  const html = panels.filter(Boolean).join("");
+  return {
+    label: labelText,
+    html: `<div class="screen" style="--cols:${columns ?? panels.filter(Boolean).length}">${html}</div>`,
+    ids: [...html.matchAll(/id="(chart-[\w-]+)"/g)].map((match) => match[1]),
+  };
 }
 
 function bindStatusRetry() {
@@ -929,7 +1078,7 @@ function periodLabel(period = state.period) {
 }
 
 /* ---------- 人 ---------- */
-function renderPeople() {
+function peoplePages() {
   const all = viewRecords("people");
   const records = periodRecords(all);
   const people = sumCounts(records);
@@ -946,8 +1095,28 @@ function renderPeople() {
   const observerItems = tally(records, (record) => record.observerId, impressionKeys, "impression");
   const subjectItems = tally(records, (record) => record.subjectId, impressionKeys, "impression");
 
-  return `
-    ${section("summary", t("summary"), `
+  const chart = {
+    periodCount: barChart({ id: "period-count", title: t("periodCount"), items: periodItems(all, () => 1), total: all.length, unit: t("items"), highlight: state.period, drillFor: periodDrill }),
+    periodPeople: barChart({ id: "period-people", title: t("periodPeople"), items: periodItems(all, (record) => record.count || 0), total: sumCounts(all), unit: t("personsUnit"), highlight: state.period, drillFor: periodDrill, note: t("kpiPeopleNote", { n: fmt(all.filter((record) => record.isRange).length) }) }),
+    crossAge: stackedChart({ id: "cross-age", title: t("crossAge"), records: all, keys: AGE_KEYS, dimension: "age", valuesOf: (record) => record.ages, note: [t("ageNote"), t("crossHighlight")].join(" ") }),
+    crossGroup: stackedChart({ id: "cross-group", title: t("crossGroup"), records: all, keys: GROUP_KEYS, dimension: "group", valuesOf: (record) => [record.group], note: t("crossHighlight") }),
+    crossActivity: stackedChart({ id: "cross-activity", title: t("crossActivity"), records: all, keys: ACTIVITY_TYPES.map((item) => item.id), dimension: "activity", valuesOf: (record) => [record.activityId], note: t("crossHighlight") }),
+    crossEmotion: stackedChart({ id: "cross-emotion", title: t("crossEmotion"), records: all, keys: impressionKeys, dimension: "impression", valuesOf: (record) => [record.impressionId], note: t("crossHighlight") }),
+    crossMotion: stackedChart({ id: "cross-motion", title: t("crossMotion"), records: all, keys: MOTION_KEYS, dimension: "motion", valuesOf: (record) => record.motions, note: t("motionNote") }),
+    crossDirection: stackedChart({ id: "cross-direction", title: t("crossDirection"), records: all.filter((record) => record.direction), keys: DIRECTION_KEYS, dimension: "direction", valuesOf: (record) => [record.direction], note: t("directionNote", { n: fmt(all.filter((record) => record.direction).length), total: fmt(all.length) }) }),
+    age: barChart({ id: "age", title: t("age"), items: ageItems, total: records.length, unit: t("items"), note: t("ageNote"), multi: true, drillFor: (item) => ({ label: `${t("age")}: ${item.label}`, test: (record) => record.ages.includes(item.key) }) }),
+    size: barChart({ id: "size", title: t("size"), items: sizeItems, total: records.length, unit: t("items"), note: t("sizeNote"), drillFor: dimensionDrill("size", (record) => record.sizeKey) }),
+    gender: barChart({ id: "gender", title: t("gender"), items: genderItems, total: records.length, unit: t("items"), drillFor: dimensionDrill("gender", (record) => record.gender) }),
+    activity: barChart({ id: "activity", title: t("activity"), items: activityItems, total: records.length, unit: t("items"), note: t("activityNote"), drillFor: dimensionDrill("activity", (record) => record.activityId) }),
+    subject: barChart({ id: "subject", title: t("subject"), items: subjectItems, total: records.length, unit: t("items"), note: t("perspectiveNote"), drillFor: dimensionDrill("impression", (record) => record.subjectId, t("subject")) }),
+    sizeSubject: stackedChart({ id: "size-subject", title: t("sizeSubject"), records, keys: impressionKeys, dimension: "impression", valuesOf: (record) => [record.subjectId], rowDefs: sizeRows(), rowTitle: t("rowSize"), note: t("sizeNote") }),
+    observerWords: barChart({ id: "observer-words", title: t("observerWords"), items: rankItems(records.filter((record) => record.observerId === "negative"), (record) => record.impression.trim() || "UN", () => 1), total: records.filter((record) => record.observerId === "negative").length, unit: t("items"), note: t("observerWordsNote"), drillFor: (item) => ({ label: `${t("observerWords")}: ${item.label}`, test: item.keys ? (record) => record.observerId === "negative" && item.keys.has(record.impression.trim() || "UN") : (record) => record.observerId === "negative" && (record.impression.trim() || "UN") === item.key }) }),
+    sizeActivity: stackedChart({ id: "size-activity", title: t("sizeActivity"), records, keys: ACTIVITY_TYPES.map((item) => item.id), dimension: "activity", valuesOf: (record) => [record.activityId], rowDefs: sizeRows(), rowTitle: t("rowSize"), note: t("sizeNote") }),
+    emotion: barChart({ id: "emotion", title: t("emotion"), items: emotionItems, total: records.length, unit: t("items"), note: t("emotionNote", { db: fmt(dbCount), text: fmt(records.length - dbCount) }), drillFor: dimensionDrill("impression", (record) => record.impressionId, t("emotion")) }),
+    observer: barChart({ id: "observer", title: t("observer"), items: observerItems, total: records.length, unit: t("items"), note: t("perspectiveNote"), drillFor: dimensionDrill("impression", (record) => record.observerId, t("observer")) }),
+  };
+  const overview = `
+    <div class="overview">
       <p class="hero">${esc(t("heroPeople", { date: t("heroDate"), period: state.period === "all" ? t("heroAll") : `${periodLabel()}${state.lang === "en" ? "" : "時"}`, n: fmt(records.length), people: fmt(Math.round(people)) }))}</p>
       <div class="kpis">
         ${kpi(t("kpiRecords"), fmt(records.length), t("items").trim(), delta(all, () => 1, t("items")))}
@@ -957,53 +1126,41 @@ function renderPeople() {
       </div>
       ${over30 ? `<p class="note">${esc(t("countOver30", { n: fmt(over30) }))}</p>` : ""}
       ${renderOpenData()}
-    `)}
-    ${section("findings", t("secFindings"), renderFindings(all))}
-    ${section("time", t("secTime"), `
-      ${renderTimeline(all)}
-      ${renderConditions()}
-      ${more("time", [
-        barChart({ id: "period-count", title: t("periodCount"), items: periodItems(all, () => 1), total: all.length, unit: t("items"), highlight: state.period, drillFor: periodDrill }),
-        barChart({ id: "period-people", title: t("periodPeople"), items: periodItems(all, (record) => record.count || 0), total: sumCounts(all), unit: t("personsUnit"), highlight: state.period, drillFor: periodDrill, note: t("kpiPeopleNote", { n: fmt(all.filter((record) => record.isRange).length) }) }),
-        stackedChart({ id: "cross-age", title: t("crossAge"), records: all, keys: AGE_KEYS, dimension: "age", valuesOf: (record) => record.ages, note: [t("ageNote"), t("crossHighlight")].join(" ") }),
-        stackedChart({ id: "cross-group", title: t("crossGroup"), records: all, keys: GROUP_KEYS, dimension: "group", valuesOf: (record) => [record.group], note: t("crossHighlight") }),
-        stackedChart({ id: "cross-activity", title: t("crossActivity"), records: all, keys: ACTIVITY_TYPES.map((item) => item.id), dimension: "activity", valuesOf: (record) => [record.activityId], note: t("crossHighlight") }),
-        stackedChart({ id: "cross-emotion", title: t("crossEmotion"), records: all, keys: impressionKeys, dimension: "impression", valuesOf: (record) => [record.impressionId], note: t("crossHighlight") }),
-        stackedChart({ id: "cross-motion", title: t("crossMotion"), records: all, keys: MOTION_KEYS, dimension: "motion", valuesOf: (record) => record.motions, note: t("motionNote") }),
-        stackedChart({ id: "cross-direction", title: t("crossDirection"), records: all.filter((record) => record.direction), keys: DIRECTION_KEYS, dimension: "direction", valuesOf: (record) => [record.direction], note: t("directionNote", { n: fmt(all.filter((record) => record.direction).length), total: fmt(all.length) }) }),
-      ])}
-    `)}
-    ${section("attributes", t("secAttr"), `
-      ${renderGroupPictogram(records)}
-      <div class="grid grid--2">
-        ${barChart({ id: "age", title: t("age"), items: ageItems, total: records.length, unit: t("items"), note: t("ageNote"), multi: true, drillFor: (item) => ({ label: `${t("age")}: ${item.label}`, test: (record) => record.ages.includes(item.key) }) })}
-        ${barChart({ id: "size", title: t("size"), items: sizeItems, total: records.length, unit: t("items"), note: t("sizeNote"), drillFor: dimensionDrill("size", (record) => record.sizeKey) })}
-      </div>
-      ${more("attributes", [
-        barChart({ id: "gender", title: t("gender"), items: genderItems, total: records.length, unit: t("items"), drillFor: dimensionDrill("gender", (record) => record.gender) }),
-      ])}
-    `)}
-    ${section("activity", t("secActEmo"), `
-      <div class="grid grid--2">
-        ${barChart({ id: "activity", title: t("activity"), items: activityItems, total: records.length, unit: t("items"), note: t("activityNote"), drillFor: dimensionDrill("activity", (record) => record.activityId) })}
-        ${barChart({ id: "subject", title: t("subject"), items: subjectItems, total: records.length, unit: t("items"), note: t("perspectiveNote"), drillFor: dimensionDrill("impression", (record) => record.subjectId, t("subject")) })}
-        ${stackedChart({ id: "size-subject", title: t("sizeSubject"), records, keys: impressionKeys, dimension: "impression", valuesOf: (record) => [record.subjectId], rowDefs: sizeRows(), rowTitle: t("rowSize"), note: t("sizeNote") })}
-        ${barChart({ id: "observer-words", title: t("observerWords"), items: rankItems(records.filter((record) => record.observerId === "negative"), (record) => record.impression.trim() || "UN", () => 1), total: records.filter((record) => record.observerId === "negative").length, unit: t("items"), note: t("observerWordsNote"), drillFor: (item) => ({ label: `${t("observerWords")}: ${item.label}`, test: item.keys ? (record) => record.observerId === "negative" && item.keys.has(record.impression.trim() || "UN") : (record) => record.observerId === "negative" && (record.impression.trim() || "UN") === item.key }) })}
-      </div>
-      ${more("activity", [
-        stackedChart({ id: "size-activity", title: t("sizeActivity"), records, keys: ACTIVITY_TYPES.map((item) => item.id), dimension: "activity", valuesOf: (record) => [record.activityId], rowDefs: sizeRows(), rowTitle: t("rowSize"), note: t("sizeNote") }),
-        barChart({ id: "emotion", title: t("emotion"), items: emotionItems, total: records.length, unit: t("items"), note: t("emotionNote", { db: fmt(dbCount), text: fmt(records.length - dbCount) }), drillFor: dimensionDrill("impression", (record) => record.impressionId, t("emotion")) }),
-        barChart({ id: "observer", title: t("observer"), items: observerItems, total: records.length, unit: t("items"), note: t("perspectiveNote"), drillFor: dimensionDrill("impression", (record) => record.observerId, t("observer")) }),
-      ])}
-    `)}
-    ${section("words", t("secWords"), renderWords(records))}
-    ${section("places", t("secPlace"), `${renderPlaceCharacter(records)}${more("places", [renderPlaceTable()])}`)}
-    ${section("memos", t("secMemos"), renderMemoList(all), "memo-heading")}
-  `;
+      <h3 class="subheading">${esc(t("secFindings"))} <small>${esc(t("q_findings"))}</small></h3>
+      ${renderFindings(all)}
+    </div>`;
+  return [
+    { id: "overview", title: t("pgOverview"), q: t("q_overview"), screens: [screen(t("pgOverview"), [overview], 1)] },
+    { id: "time", title: t("secTime"), q: t("q_time"), screens: [
+      screen(t("timeline"), [renderTimeline(all)], 1),
+      screen(t("conditions"), [renderConditions()], 1),
+      screen(t("sPeriod"), [chart.periodCount, chart.periodPeople]),
+      screen(t("sWho"), [chart.crossAge, chart.crossGroup]),
+      screen(t("sWhat"), [chart.crossActivity, chart.crossEmotion]),
+      screen(t("sMove"), [chart.crossMotion, chart.crossDirection]),
+    ] },
+    { id: "attributes", title: t("secAttr"), q: t("q_attributes"), screens: [
+      screen(t("sPicto"), [renderGroupPictogram(records)], 1),
+      screen(t("sAgeSize"), [chart.age, chart.size]),
+      screen(t("gender"), [chart.gender], 1),
+    ] },
+    { id: "activity", title: t("secActEmo"), q: t("q_activity"), screens: [
+      screen(t("sActSubject"), [chart.activity, chart.subject]),
+      screen(t("sSizeObserver"), [chart.sizeSubject, chart.observerWords]),
+      screen(t("sMoreEmotion"), [chart.sizeActivity, chart.emotion]),
+      screen(t("observer"), [chart.observer], 1),
+    ] },
+    { id: "words", title: t("secWords"), q: t("q_words"), screens: [screen(t("secWords"), [renderWords(records)], 1)] },
+    { id: "places", title: t("secPlace"), q: t("q_places"), screens: [
+      screen(t("sPlaceChar"), [renderPlaceCharacter(records)], 1),
+      screen(t("sPlaceTable"), [renderPlaceTable()], 1),
+    ] },
+    { id: "memos", title: t("secMemos"), q: t("q_memos"), screens: [screen(t("secMemos"), [`<div class="memo-panel">${renderMemoList(all)}</div>`], 1)] },
+  ];
 }
 
 /* ---------- 物 ---------- */
-function renderObjects() {
+function objectPages() {
   const all = viewRecords("objects");
   const records = periodRecords(all);
   const quantity = records.reduce((sum, record) => sum + (record.quantity ?? 0), 0);
@@ -1016,8 +1173,8 @@ function renderObjects() {
   const placeItems = rankItems(records, (record) => record.placeKey, () => 1);
   const qtyNotes = [missingQty ? t("objQtyNote", { n: fmt(missingQty) }) : "", over30 ? t("objQtyOver", { n: fmt(over30) }) : ""].filter(Boolean).join(" ");
 
-  return `
-    ${section("summary", t("summary"), `
+  const overview = `
+    <div class="overview">
       <p class="hero">${esc(t("heroObjects", { date: t("heroDate"), period: state.period === "all" ? t("heroAll") : `${periodLabel()}${state.lang === "en" ? "" : "時"}`, n: fmt(records.length), qty: fmt(quantity) }))}</p>
       <div class="kpis">
         ${kpi(t("kpiObjRecords"), fmt(records.length), t("items").trim(), delta(all, () => 1, t("items")))}
@@ -1026,27 +1183,30 @@ function renderObjects() {
         ${kpi(t("kpiPeriod"), periodLabel(), "")}
       </div>
       ${renderOpenData()}
-    `)}
-    ${section("time", t("secTime"), `
-      ${barChart({ id: "obj-period", title: t("objPeriod"), items: periodItems(all, () => 1), total: all.length, unit: t("items"), highlight: state.period, drillFor: periodDrill })}
-      ${renderTimeline(all)}
-      ${renderConditions()}
-    `)}
-    ${section("objects", t("secObjects"), `
-      <div class="grid grid--2">
-        ${barChart({ id: "obj-type", title: t("objType"), items: typeItems, total: quantity, unit: t("qtyUnit") || "", note: qtyNotes, drillFor: freeDrill(t("fieldObject"), (record) => record.objectKey) })}
-        ${barChart({ id: "obj-state", title: t("objState"), items: stateItems, total: records.length, unit: t("items"), drillFor: freeDrill(t("fieldState"), (record) => record.stateKey) })}
-        ${barChart({ id: "obj-feeling", title: t("objFeeling"), items: feelingItems, total: records.length, unit: t("items"), drillFor: freeDrill(t("fieldFeeling"), (record) => record.feelingKey) })}
-        ${barChart({ id: "obj-feeling-class", title: t("objFeelingClass"), items: feelingClassItems, total: records.length, unit: t("items"), note: t("activityNote").replace("activityClassifier.js", "impressionClassifier.js").replace("（観察文から推定）", "（記述から推定）"), drillFor: dimensionDrill("impression", (record) => record.impressionId, t("objFeelingClass")) })}
-      </div>
-      ${aliasNote()}
-    `)}
-    ${section("places", t("secObjPlace"), `
-      ${barChart({ id: "obj-place", title: t("objPlace"), items: placeItems, total: records.length, unit: t("items"), drillFor: freeDrill(t("fieldPlace"), (record) => record.placeKey) })}
-      ${renderPlaceTable()}
-    `)}
-    ${section("memos", t("secMemos"), renderMemoList(all), "memo-heading")}
-  `;
+    </div>`;
+  return [
+    { id: "overview", title: t("pgOverview"), q: t("q_overview"), screens: [screen(t("pgOverview"), [overview], 1)] },
+    { id: "time", title: t("secTime"), q: t("q_time"), screens: [
+      screen(t("timeline"), [renderTimeline(all)], 1),
+      screen(t("sPeriod"), [barChart({ id: "obj-period", title: t("objPeriod"), items: periodItems(all, () => 1), total: all.length, unit: t("items"), highlight: state.period, drillFor: periodDrill })], 1),
+      screen(t("conditions"), [renderConditions()], 1),
+    ] },
+    { id: "objects", title: t("secObjects"), q: t("q_objects"), screens: [
+      screen(t("sObjKinds"), [
+        barChart({ id: "obj-type", title: t("objType"), items: typeItems, total: quantity, unit: t("qtyUnit") || "", note: qtyNotes, drillFor: freeDrill(t("fieldObject"), (record) => record.objectKey) }),
+        barChart({ id: "obj-state", title: t("objState"), items: stateItems, total: records.length, unit: t("items"), drillFor: freeDrill(t("fieldState"), (record) => record.stateKey) }),
+      ]),
+      screen(t("sObjFeel"), [
+        barChart({ id: "obj-feeling", title: t("objFeeling"), items: feelingItems, total: records.length, unit: t("items"), drillFor: freeDrill(t("fieldFeeling"), (record) => record.feelingKey) }),
+        `<div>${barChart({ id: "obj-feeling-class", title: t("objFeelingClass"), items: feelingClassItems, total: records.length, unit: t("items"), note: t("activityNote").replace("activityClassifier.js", "impressionClassifier.js").replace("（観察文から推定）", "（記述から推定）"), drillFor: dimensionDrill("impression", (record) => record.impressionId, t("objFeelingClass")) })}${aliasNote()}</div>`,
+      ]),
+    ] },
+    { id: "places", title: t("secObjPlace"), q: t("q_places"), screens: [
+      screen(t("objPlace"), [barChart({ id: "obj-place", title: t("objPlace"), items: placeItems, total: records.length, unit: t("items"), drillFor: freeDrill(t("fieldPlace"), (record) => record.placeKey) })], 1),
+      screen(t("sPlaceTable"), [renderPlaceTable()], 1),
+    ] },
+    { id: "memos", title: t("secMemos"), q: t("q_memos"), screens: [screen(t("secMemos"), [`<div class="memo-panel">${renderMemoList(all)}</div>`], 1)] },
+  ];
 }
 
 /* ---------- 集計ヘルパー ---------- */
@@ -1125,16 +1285,6 @@ function section(id, title, body, headingId) {
       </h2>
       ${body}
     </section>`;
-}
-
-function more(id, charts) {
-  const list = charts.filter(Boolean);
-  if (!list.length) return "";
-  return `
-    <details class="more" data-more="${id}" ${state.openMore.has(id) ? "open" : ""}>
-      <summary>${esc(t("moreCharts", { n: list.length }))}</summary>
-      <div class="grid grid--2">${list.join("")}</div>
-    </details>`;
 }
 
 // 主要な発見（全体のデータから計算。時間帯の絞り込みに関係なく同じ）
@@ -1225,9 +1375,10 @@ function barChart({ id, title, items, total, unit, note = "", highlight = null, 
       <span class="bar-row__label"><i class="swatch" style="--color:${item.color}" aria-hidden="true"></i>${esc(item.label)}</span>
       <span class="bar-row__track" aria-hidden="true"><span class="bar-row__fill" style="width:${width.toFixed(2)}%;--color:${item.color}"></span></span>
       <span class="bar-row__value">${fmt(item.value)}${esc(unit)}<small>${pct(item.value, total)}</small></span>`;
+    const tip = esc(`${item.label}\n${fmt(item.value)}${unit}（${pct(item.value, total)}）\n${t("tipTotal")} ${fmt(total)}${unit}`);
     return drillId
-      ? `<li><button type="button" class="bar-row${current ? " is-current" : ""}" data-drill="${drillId}" ${current ? 'aria-current="true"' : ""}>${inner}</button></li>`
-      : `<li><div class="bar-row is-static${current ? " is-current" : ""}">${inner}</div></li>`;
+      ? `<li><button type="button" class="bar-row${current ? " is-current" : ""}" data-drill="${drillId}" data-tip="${tip}" ${current ? 'aria-current="true"' : ""}>${inner}</button></li>`
+      : `<li><div class="bar-row is-static${current ? " is-current" : ""}" data-tip="${tip}">${inner}</div></li>`;
   }).join("");
   return `
     <figure class="chart" id="chart-${id}">
@@ -1270,6 +1421,18 @@ function stackedChart({ id, title, records, keys, dimension, valuesOf, note = ""
   const summary = rowSummaries.length ? t("summaryStack", { title, rows: rowSummaries.join(state.lang === "en" ? "; " : "、") }) : t("summaryEmpty", { title });
   chartRegistry.set(id, { type: "stacked", title, rows: rows.map((row) => ({ label: row.period.label, total: row.total, segments: row.segments.map((segment) => ({ label: segment.label, value: segment.value, color: segment.color, share: pct(segment.value, row.total) })) })) });
   const visibleKeys = keys.filter((key) => rows.some((row) => row.segments.find((segment) => segment.key === key).value));
+  const cellDrills = new Map();
+  const cellDrill = (row, segment) => {
+    const cellKey = `${row.period.def.key}|${segment.key}`;
+    if (!cellDrills.has(cellKey)) {
+      cellDrills.set(cellKey, registerDrill({
+        label: `${header}: ${row.period.label} / ${segment.label}`,
+        ...(row.period.id ? { period: row.period.id } : {}),
+        test: (record) => row.period.def.test(record) && valuesOf(record).includes(segment.key),
+      }));
+    }
+    return cellDrills.get(cellKey);
+  };
   const bars = rows.map((row) => {
     const current = Boolean(row.period.id) && state.period === row.period.id;
     return `
@@ -1277,12 +1440,15 @@ function stackedChart({ id, title, records, keys, dimension, valuesOf, note = ""
         <span class="stack-row__label">${esc(row.period.label)}${row.records < SMALL_SAMPLE ? ' <abbr title="' + esc(t("smallSample")) + '">*</abbr>' : ""}</span>
         <span class="stack-row__bar" aria-hidden="true">${row.segments.filter((segment) => segment.value).map((segment) => {
           const share = (segment.value / row.total) * 100;
-          return `<span class="stack-row__seg" style="width:${share.toFixed(2)}%;--color:${segment.color};--ink:${inkFor(segment.color)}">${share >= 16 ? `${Math.round(share)}%` : ""}</span>`;
+          const tip = esc(`${row.period.label} · ${segment.label}\n${fmt(segment.value)}${t("items")}（${pct(segment.value, row.total)}）\n${t("tipOf", { row: row.period.label })} ${fmt(row.total)}${t("items")}`);
+          return `<span class="stack-row__seg" data-drill="${cellDrill(row, segment)}" data-tip="${tip}" style="width:${share.toFixed(2)}%;--color:${segment.color};--ink:${inkFor(segment.color)}">${share >= 16 ? `${Math.round(share)}%` : ""}</span>`;
         }).join("")}</span>
         <span class="stack-row__total">${fmt(row.total)}</span>
       </div>`;
   }).join("");
   const table = `
+    <details class="chart__table">
+    <summary>${esc(t("tableView"))}</summary>
     <div class="table-scroll" tabindex="0" role="region" aria-label="${esc(title)}">
       <table class="cross-table">
         <thead><tr><th scope="col">${esc(header)}</th>${visibleKeys.map((key) => `<th scope="col"><i class="swatch" style="--color:${COLORS[dimension]?.[key] || COLORS.neutral}" aria-hidden="true"></i>${esc(label(dimension, key))}</th>`).join("")}<th scope="col">${esc(t("total"))}</th></tr></thead>
@@ -1292,18 +1458,15 @@ function stackedChart({ id, title, records, keys, dimension, valuesOf, note = ""
             ${visibleKeys.map((key) => {
               const segment = row.segments.find((item) => item.key === key);
               if (!segment.value) return `<td><span class="cell-static">0</span></td>`;
-              const drillId = registerDrill({
-                label: `${header}: ${row.period.label} / ${segment.label}`,
-                ...(row.period.id ? { period: row.period.id } : {}),
-                test: (record) => row.period.def.test(record) && valuesOf(record).includes(key),
-              });
+              const drillId = cellDrill(row, segment);
               return `<td><button type="button" class="cell-button" data-drill="${drillId}">${fmt(segment.value)}<small>${pct(segment.value, row.total)}</small></button></td>`;
             }).join("")}
             <td><span class="cell-static">${fmt(row.total)}</span></td>
           </tr>`).join("")}
         </tbody>
       </table>
-    </div>`;
+    </div>
+    </details>`;
   return `
     <figure class="chart chart--stacked" id="chart-${id}">
       <header class="chart__header">
@@ -1453,7 +1616,9 @@ function renderGroupPictogram(records) {
     const cells = blocks.join("");
     return `
       <li>
-        <button type="button" class="picto-row" data-drill="${drillId}" aria-label="${esc(`${name}: ${detail}（${pct(row.list.length, records.length)}）`)}">
+        <button type="button" class="picto-row" data-drill="${drillId}" data-tip="${esc(`${name}
+${fmt(row.list.length)}${t("items")}（${pct(row.list.length, records.length)}）
+${detail}`)}" aria-label="${esc(`${name}: ${fmt(row.list.length)}${t("items")}（${pct(row.list.length, records.length)}）、${detail}`)}">
           <span class="picto-row__text"><b>${esc(name)}</b><small>${esc(detail)}</small></span>
           <span class="picto-row__units" aria-hidden="true">${cells}</span>
           <span class="picto-row__share"><b>${fmt(row.list.length)}</b><small>${pct(row.list.length, records.length)}</small></span>
@@ -1493,10 +1658,11 @@ function renderPlaceCharacter(records) {
   const config = {
     motion: { keys: MOTION_KEYS, dimension: "motion", valuesOf: (record) => record.motions, note: t("motionNote") },
     activity: { keys: ACTIVITY_TYPES.map((item) => item.id), dimension: "activity", valuesOf: (record) => [record.activityId], note: t("activityNote") },
-    subject: { keys: IMPRESSION_TYPES.map((item) => item.id), dimension: "impression", valuesOf: (record) => [record.subjectId], note: t("perspectiveNote") },
+    age: { keys: AGE_KEYS, dimension: "age", valuesOf: (record) => record.ages, note: t("ageNote") },
+    impression: { keys: IMPRESSION_TYPES.map((item) => item.id), dimension: "impression", valuesOf: (record) => [record.impressionId], note: t("emotionNote", { db: fmt(records.filter((record) => record.emotionSource === "db").length), text: fmt(records.filter((record) => record.emotionSource !== "db").length) }) },
     period: { keys: PERIODS.map((period) => period.id), dimension: "periodDim", valuesOf: (record) => [record.period], note: "" },
   }[dim];
-  const names = { motion: t("placeDimMotion"), activity: t("placeDimActivity"), subject: t("placeDimSubject"), period: t("placeDimPeriod") };
+  const names = { motion: t("placeDimMotion"), activity: t("placeDimActivity"), age: t("placeDimAge"), impression: t("placeDimImpression"), period: t("placeDimPeriod") };
   const tools = `
     <div class="segmented segmented--small" role="group" aria-label="${esc(t("placeDimLabel"))}">
       ${dims.map((item) => `<button type="button" data-action="place-dim" data-dim="${item}" aria-pressed="${item === dim}">${esc(names[item])}</button>`).join("")}
@@ -1652,7 +1818,7 @@ function memoItem(record) {
 function renderWords(records) {
   const words = countWords(records);
   const cloudWords = words.slice(0, WORD_LIMIT);
-  const ranking = words.slice(0, 20).map((word) => ({ key: word.key, label: word.label, value: word.count, color: sentimentColor(word.sentiment) }));
+  const ranking = words.slice(0, 10).map((word) => ({ key: word.key, label: word.label, value: word.count, color: sentimentColor(word.sentiment) }));
   const maxCount = Math.max(...cloudWords.map((word) => word.count), 1);
   const minCount = Math.min(...cloudWords.map((word) => word.count), maxCount);
   const span = Math.max(Math.sqrt(maxCount) - Math.sqrt(minCount), 1);
@@ -1660,7 +1826,7 @@ function renderWords(records) {
     const ratio = (Math.sqrt(word.count) - Math.sqrt(minCount)) / span;
     const size = 12 + Math.round(Math.pow(ratio, 0.82) * 24);
     const drillId = registerDrill({ label: `${t("wordCloud")}: ${word.label}`, test: (record) => record.terms.has(word.key) });
-    return `<button type="button" class="word${word.sentiment === "action" ? " word--action" : ""}" data-drill="${drillId}" data-size="${size}" style="--size:${size}px;--color:${sentimentColor(word.sentiment)}" aria-label="${esc(word.label)} ${fmt(word.count)}${esc(t("items"))}">${esc(word.label)}</button>`;
+    return `<button type="button" class="word${word.sentiment === "action" ? " word--action" : ""}" data-drill="${drillId}" data-size="${size}" data-tip="${esc(`${word.label}\n${t("tipWord", { n: fmt(word.count) })}`)}" style="--size:${size}px;--color:${sentimentColor(word.sentiment)}" aria-label="${esc(word.label)} ${fmt(word.count)}${esc(t("items"))}">${esc(word.label)}</button>`;
   }).join("");
   const top = cloudWords.slice(0, 5).map((word) => `${word.label}(${fmt(word.count)})`).join(state.lang === "en" ? ", " : "、");
   return `
@@ -2073,9 +2239,10 @@ function renderTimeline(all) {
       <span class="tl-col__value">${fmt(bin.total)}</span>
       <span class="tl-col__stack" style="height:${((bin.total / max) * 100).toFixed(1)}%">${stack}</span>
       <span class="tl-col__label">${bin.start}</span>`;
-    if (!bin.total) return `<div class="tl-col is-empty${current ? " is-current" : ""}" data-bin="${bin.index}">${body}</div>`;
+    const tip = esc([`${bin.range}`, `${t("tipTotal")} ${fmt(bin.total)}${t("items")}`, ...bin.segments.filter((segment) => segment.value).map((segment) => `${segment.label}: ${fmt(segment.value)}（${pct(segment.value, bin.total)}）`)].join("\n"));
+    if (!bin.total) return `<div class="tl-col is-empty${current ? " is-current" : ""}" data-bin="${bin.index}" data-tip="${tip}">${body}</div>`;
     const drillId = registerDrill({ label: `${t("period")}: ${bin.range}`, period: bin.period, test: (record) => record.bin === bin.index });
-    return `<button type="button" class="tl-col${current ? " is-current" : ""}" data-bin="${bin.index}" data-drill="${drillId}" aria-label="${esc(`${bin.range} ${fmt(bin.total)}${t("items")}`)}">${body}</button>`;
+    return `<button type="button" class="tl-col${current ? " is-current" : ""}" data-bin="${bin.index}" data-drill="${drillId}" data-tip="${tip}" aria-label="${esc(`${bin.range} ${fmt(bin.total)}${t("items")}`)}">${body}</button>`;
   }).join("");
   const weather = hours.length ? `
     <div class="tl-weather" aria-label="${esc(t("tempRow"))}">

@@ -1539,3 +1539,508 @@ button.tl-col:hover {
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------
+ * ページ切り替え式のレイアウト（2026-12-08）
+ * 上部バー → ページのタブ → 1画面分のグラフ。広い画面ではページ全体をスクロールさせない
+ * ------------------------------------------------------------- */
+.app-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  padding: var(--space-2) var(--space-5);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--panel-strong);
+}
+.app-bar .filter-bar {
+  padding: 0;
+}
+.app-bar__tools {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-left: auto;
+}
+.page-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--panel-strong);
+  scrollbar-width: none;
+}
+.page-tabs button {
+  flex: 0 0 auto;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  background: transparent;
+  cursor: pointer;
+}
+.page-tabs button:hover {
+  color: #ffffff;
+}
+.page-tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--map-blue);
+  color: #ffffff;
+  font-weight: 500;
+}
+.page__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+.page__head h2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  align-items: baseline;
+  margin: 0;
+}
+.page__head h2:focus-visible {
+  box-shadow: var(--focus);
+}
+.sub-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.sub-tabs button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  background: transparent;
+  cursor: pointer;
+}
+.sub-tabs button:hover {
+  border-color: var(--line);
+  color: #ffffff;
+}
+.sub-tabs button[aria-pressed="true"] {
+  border-color: var(--map-blue);
+  color: var(--app-background);
+  font-weight: 700;
+  background: var(--map-blue);
+}
+.screen {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+.screen > * {
+  min-width: 0;
+}
+.screen .chart,
+.screen .grid {
+  margin-top: 0;
+}
+.screen .grid--words {
+  margin-bottom: 0;
+}
+.overview .subheading small {
+  margin-left: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  font-weight: 400;
+}
+.overview .hero {
+  margin: var(--space-2) 0 var(--space-4);
+}
+.page-footnote {
+  margin-top: var(--space-3);
+}
+.chart__table {
+  margin-top: var(--space-1);
+  font-size: var(--font-xs);
+}
+.chart__table > summary {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  color: var(--map-blue);
+  cursor: pointer;
+}
+.stack-row__seg {
+  cursor: pointer;
+}
+.stack-row__seg:hover {
+  filter: brightness(1.15);
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+/* カーソルを合わせたときの詳しい数字 */
+.tip {
+  position: fixed;
+  z-index: 100;
+  max-width: 260px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: #ffffff;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+  white-space: pre-line;
+  pointer-events: none;
+  background: rgba(2, 6, 17, 0.96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+.tip[hidden] {
+  display: none;
+}
+
+/* 画面遷移ボタン（テラス画面のガラス風ボタンと同じ形・同じアイコン） */
+.screen-nav {
+  position: fixed;
+  top: 50%;
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transform: translateY(-50%);
+}
+.screen-nav a {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid #ffffff59;
+  border-radius: 48px;
+  color: #e0e7e9;
+  font-size: 9px;
+  font-weight: 500;
+  text-decoration: none;
+  text-shadow: 0 1px 5px #0009;
+  background: linear-gradient(115deg, #dbe6ea24, #dbe6ea0a);
+  box-shadow: inset 2px 2px 3px #ffffff30, inset -1px -2px 4px #ffffff16, 0 5px 16px #0005;
+  backdrop-filter: blur(18px) saturate(0.8);
+  -webkit-backdrop-filter: blur(18px) saturate(0.8);
+  transition: color 180ms;
+}
+.screen-nav a svg {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 3px #ffffff35);
+}
+.screen-nav a:hover {
+  color: #ffffff;
+  background: #edf3f42a;
+}
+.screen-nav a[aria-current="page"] {
+  border-color: var(--map-blue);
+  color: #ffffff;
+  background: rgba(var(--map-blue-rgb), 0.22);
+}
+.statistics-main {
+  width: auto;
+  max-width: none;
+  padding: var(--space-3) 104px var(--space-3) var(--space-5);
+}
+
+/* 広い画面：ページ全体はスクロールさせず、1画面に収める */
+@media (min-width: 900px) and (min-height: 560px) {
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .statistics-main,
+  .statistics-content,
+  .page {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .screen {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .screen > * {
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .page-footnote {
+    flex: 0 0 auto;
+    margin: var(--space-2) 0 0;
+    padding-top: var(--space-2);
+  }
+  /* マウス操作を前提に行を詰める（タッチ端末は44pxのまま） */
+  @media (pointer: fine) {
+    .bar-row {
+      min-height: 34px;
+      padding-block: 2px;
+    }
+    .picto-row {
+      min-height: 44px;
+      padding-block: 4px;
+    }
+    .cell-button,
+    .cell-static {
+      min-height: 34px;
+    }
+  }
+  .chart {
+    padding-top: var(--space-2);
+  }
+  .chart__summary {
+    font-size: 15px;
+  }
+  .timeline {
+    height: clamp(180px, 36vh, 360px);
+  }
+  .word-cloud {
+    height: clamp(220px, 46vh, 460px);
+  }
+  .picto-cell {
+    width: 19px;
+    height: 21px;
+  }
+  .picto-cell svg {
+    width: auto;
+    height: 19px;
+  }
+  .memo-panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .findings {
+    margin-top: var(--space-2);
+  }
+  .finding {
+    padding-top: var(--space-3);
+  }
+  .finding__big {
+    font-size: 26px;
+  }
+}
+
+/* 狭い画面：通常の縦スクロール。画面遷移ボタンは下に固定して横並び */
+@media (max-width: 899px), (max-height: 559px) {
+  .screen {
+    grid-template-columns: 1fr;
+  }
+  .statistics-main {
+    padding: var(--space-3) var(--space-3) 96px;
+  }
+  .app-bar,
+  .page-tabs {
+    padding-inline: var(--space-3);
+  }
+  .page-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .sub-tabs {
+    margin-left: 0;
+  }
+  .sub-tabs button {
+    min-height: var(--tap);
+  }
+  .screen-nav {
+    top: auto;
+    right: 50%;
+    bottom: 12px;
+    flex-direction: row;
+    transform: translateX(50%);
+  }
+  .screen-nav a {
+    width: 60px;
+    height: 60px;
+    background: rgba(8, 23, 36, 0.92);
+  }
+}
+
+/* 1画面に収めるための詰め（広い画面のみ） */
+.statistics-main {
+  margin: 0;
+}
+@media (min-width: 900px) and (min-height: 560px) {
+  .overview .hero {
+    margin: 0 0 var(--space-3);
+    font-size: clamp(18px, 1.9vw, 24px);
+    line-height: 1.5;
+  }
+  .overview .kpi__value {
+    font-size: 22px;
+  }
+  .overview .kpi {
+    padding-block: var(--space-2);
+  }
+  .overview .subheading {
+    margin: var(--space-3) 0 0;
+  }
+  .findings {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .finding {
+    gap: var(--space-1);
+  }
+  .finding__big {
+    font-size: 22px;
+  }
+  .finding p {
+    font-size: var(--font-xs);
+    line-height: 1.55;
+  }
+  .finding__link {
+    min-height: 32px;
+    font-size: var(--font-xs);
+  }
+  .stack {
+    gap: 4px;
+  }
+  .stack-row__bar {
+    height: 22px;
+  }
+  .legend {
+    margin: var(--space-2) 0 var(--space-1);
+  }
+  .word-cloud {
+    height: max(200px, calc(100vh - 400px));
+  }
+  .conditions {
+    margin: 0;
+    padding-block: var(--space-1);
+  }
+  .picto-list {
+    gap: 0;
+  }
+  .picto-group {
+    margin: var(--space-2) 0 0;
+  }
+  @media (pointer: fine) {
+    .bar-row {
+      min-height: 30px;
+    }
+    .picto-row {
+      min-height: 36px;
+      padding-block: 2px;
+    }
+  }
+}
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 820px) {
+  .picto-cell {
+    width: 14px;
+    height: 16px;
+  }
+  .picto-cell svg {
+    height: 14px;
+  }
+  .picto-block {
+    margin-right: 6px;
+  }
+}
+@media (min-width: 900px) and (min-height: 560px) {
+  .chart > figcaption {
+    margin-bottom: var(--space-2);
+  }
+  .chart__notes summary,
+  .chart__table > summary {
+    min-height: 26px;
+  }
+  .page__head {
+    margin-bottom: var(--space-2);
+  }
+  .page-footnote {
+    font-size: 11px;
+  }
+  .picto-row {
+    grid-template-columns: 19em 1fr 64px;
+  }
+  .picto-row__text {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    align-items: baseline;
+  }
+  .picto-legend {
+    margin: 0 0 var(--space-1);
+  }
+  .picto-row__share {
+    grid-auto-flow: column;
+    gap: var(--space-2);
+    align-items: baseline;
+    justify-content: end;
+  }
+  .picto-row {
+    grid-template-columns: 19em 1fr 96px;
+  }
+}
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 820px) {
+  .picto-cell {
+    width: 16px;
+    height: 18px;
+  }
+  .picto-cell svg {
+    height: 16px;
+  }
+}
+@media (min-width: 900px) and (min-height: 560px) {
+  .chart--picto > figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    align-items: center;
+  }
+  .picto-list {
+    grid-template-columns: 1fr;
+  }
+  .picto-group {
+    display: none;
+  }
+  .picto-row {
+    grid-template-columns: 21em 1fr 96px;
+    min-height: 0;
+  }
+}
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 820px) {
+  .picto-cell {
+    width: 15px;
+    height: 17px;
+  }
+  .picto-cell svg {
+    height: 15px;
+  }
+  .picto-block {
+    margin-right: 5px;
+  }
+  .picto-row {
+    grid-template-columns: 17em 1fr 88px;
+    padding-block: 1px;
+  }
+}
+@media (max-width: 899px), (max-height: 559px) {
+  .stack-row {
+    grid-template-columns: 5.5em 1fr 36px;
+  }
+  .chart__table > summary,
+  .chart__notes summary {
+    min-height: var(--tap);
+  }
+}
