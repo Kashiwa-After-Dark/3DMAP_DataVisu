@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru&family=Ubuntu&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=emotion-tabs1" />
+    <link rel="stylesheet" href="./style.css?v=timeline-layout2" />
     <style>#memo-list .memo-item.is-current { outline: 2px solid #72c7dc; outline-offset: -2px; }</style>
     <script type="importmap">
       {
@@ -137,6 +137,7 @@
         aria-expanded="true"
         title="カードデックを収納"
       ><span aria-hidden="true"></span></button>
+      <div class="timeline-dock">
       <aside class="timeline-instruments" aria-label="時刻と再生速度">
         <div class="instrument">
           <div id="clock-control">
@@ -237,6 +238,7 @@
           <option value="2"></option>
         </datalist>
       </section>
+      </div>
       <section class="data-code-guide" aria-label="データコード説明">
         <div class="data-code-guide__group gen-guide"><b>GEN</b>
           <span><i class="legend-filter__option" data-shape="m" aria-hidden="true"><span>M</span></i>男性</span>
@@ -247,6 +249,6 @@
       </section>
     </main>
 
-    <script type="module" src="./js/screen-control/app.js?v=reset-icon1"></script>
+    <script type="module" src="./js/screen-control/app.js?v=filter-deck1"></script>
   </body>
 </html>

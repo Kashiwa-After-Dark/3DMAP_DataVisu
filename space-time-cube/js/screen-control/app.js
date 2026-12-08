@@ -38,11 +38,11 @@ import { createStationFlowView } from "../movement-visualization/station-flow-vi
 import { createViewToggle } from "./view-mode.js";
 import { formatTime } from "../shared/formatters.js";
 import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
-import { createLapObservationLayer } from "../lap-observation-layer.js?v=selection-patch1";
+import { createLapObservationLayer } from "../lap-observation-layer.js?v=filter-deck1";
 import { createLapRouteTrail } from "../lap-route-trail.js?v=2";
 import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
-import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=20261029-perf1";
+import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=filter-deck1";
 import { createLanguageMode, translateDataText } from "../language-mode/language-mode.js?v=20261101-02";
 import { getObservationVisual } from "../../../backend/visualEncoding.js?v=20261029-db2";
 import { createMemoFilterCache } from "../data-display/memo-filter-cache.js?v=20261029-perf1";
@@ -1156,7 +1156,9 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
       && memo.time <= currentTime
     ),
   );
-  if (lapMode) lapLayer?.update(visibleMemos, getCurrentObservationVisual, playback ? performance.now() : null, refreshOnly);
+  const deckMemos = lapMode
+    ? lapLayer?.update(visibleMemos, getCurrentObservationVisual, playback ? performance.now() : null, refreshOnly) ?? []
+    : visibleMemos;
   lapLayer?.setSelected(activeMemo);
   const visibleMemoSet = new Set(visibleMemos);
   const recentMemos = new Set(
@@ -1190,7 +1192,7 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
 
   renderMemoPanel({
     list: memoList,
-    memos: filteredMemos,
+    memos: deckMemos,
     activeMemo,
     suppressedMemo: hoverSuppressedMemo,
     categories: CATEGORY_STYLES,

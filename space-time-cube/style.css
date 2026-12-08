@@ -2317,10 +2317,35 @@ body.is-hint-mode #hint-mode {
   color: var(--memo-soft);
   font: 13px/1.45 var(--ui-font);
 }
+.timeline-dock {
+  --timeline-bottom: 38px;
+  display: contents;
+}
+.timeline-dock .timeline:not(.is-minimized) .timeline__controls {
+  align-items: center;
+}
+.timeline-dock .timeline:not(.is-minimized) .playback-column {
+  grid-template-rows: 34px auto;
+  gap: 4px;
+}
+.timeline-dock .time-track-shell {
+  --route-axis: 46px;
+  height: 60px;
+}
+.timeline-dock .time-lanes {
+  height: calc(2 * (var(--route-axis) - 14px));
+  bottom: auto;
+}
+.timeline-dock :is(#time-slider, #time-range-start) {
+  top: calc(var(--route-axis) - 8px);
+}
+.timeline-dock .time-range-selection {
+  top: calc(var(--route-axis) - 14px);
+}
 .timeline-instruments {
   position: fixed;
   left: 14px;
-  bottom: 48px;
+  bottom: var(--timeline-bottom, 48px);
   z-index: 3;
   display: grid;
   grid-template-columns: repeat(2, 54px);
@@ -2544,7 +2569,7 @@ body.is-hint-mode #hint-mode {
   position: fixed;
   left: 226px;
   right: 14px;
-  bottom: 48px;
+  bottom: var(--timeline-bottom, 48px);
   z-index: 3;
   box-sizing: border-box;
   border: 1px solid rgba(var(--map-blue-rgb), 0.48);
@@ -3093,7 +3118,7 @@ body.is-hint-mode #hint-mode {
   left: auto;
   width: 178px;
   min-height: 50px;
-  bottom: var(--timeline-minimized-bottom, 48px);
+  bottom: var(--timeline-minimized-bottom, var(--timeline-bottom, 48px));
   border-left-width: 1px;
   border-radius: 999px;
   padding: 8px 34px 8px 10px;
@@ -3145,7 +3170,7 @@ body.is-hint-mode #hint-mode {
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px 18px;
-  min-height: 40px;
+  min-height: 30px;
   box-sizing: border-box;
   padding: 7px 14px;
   color: #cbd5e1;
@@ -3322,18 +3347,26 @@ html[lang=en] .memo-item p {
   .memo-panel-storage {
     display: none;
   }
-  .timeline {
-    left: 14px;
-    right: 14px;
-    bottom: 64px;
-    padding: 10px 48px 12px 28px;
+  .timeline-dock {
+    position: fixed;
+    inset: auto 14px var(--timeline-bottom);
+    z-index: 3;
+    display: grid;
+    gap: 6px;
+    pointer-events: none;
   }
-  .timeline-instruments {
-    bottom: 224px;
+  .timeline-dock > * {
+    pointer-events: auto;
+  }
+  .timeline-dock > :is(.timeline-instruments, .timeline:not(.is-minimized)) {
+    position: relative;
+    inset: auto;
+  }
+  .timeline:not(.is-minimized) {
+    padding: 10px 48px 12px 28px;
   }
   .data-code-guide {
     justify-content: flex-start;
-    min-height: 58px;
     padding: 5px 8px;
     font-size: 8px;
   }
@@ -3652,7 +3685,10 @@ body.smart-city-trial #scene {
   text-shadow: none;
 }
 .smart-city-trial .age-legend {
-  width: min(310px, calc(100vw - 28px));
+  width: min(338px, calc(100vw - 28px));
+}
+.smart-city-trial .age-legend :is(.legend-filter__option, .legend-filter__mode, .emotion-perspective button) {
+  white-space: nowrap;
 }
 .smart-city-trial .legend-filter__group--group {
   column-gap: 5px;
@@ -3858,11 +3894,6 @@ body.smart-city-trial #scene {
 @media (min-width: 721px) {
   .smart-city-trial .timeline:not(.is-minimized) {
     left: 264px;
-  }
-}
-@media (max-width: 720px) {
-  .smart-city-trial .timeline:not(.is-minimized) {
-    left: 22px;
   }
 }
 .smart-city-trial .clock-dial,

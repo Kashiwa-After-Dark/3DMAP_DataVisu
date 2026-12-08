@@ -42,7 +42,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
   }
 
   function update(selected, getVisual, playbackFrame, preserveArrivals = false) {
-    if (!group.visible) return;
+    if (!group.visible) return [];
     const records = selected.flatMap((memo) => {
       const placement = placements.get(memo);
       if (!placement) return [];
@@ -58,7 +58,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
     }
     if (records.length === previous.length && records.every((record, i) =>
       record.memo === previous[i] && record.category === previousColors[i][0] &&
-      record.color === previousColors[i][1])) return;
+      record.color === previousColors[i][1])) return previous;
     previous = records.map(({ memo }) => memo);
     previousColors = records.map(({ category, color }) => [category, color]);
     for (const mesh of group.children) {
@@ -98,6 +98,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
       group.add(dot);
     }
     drawSelection();
+    return previous;
   }
 
   function drawSelection() {
