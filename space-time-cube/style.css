@@ -2344,8 +2344,51 @@ body.is-hint-mode #hint-mode {
   align-items: center;
 }
 .timeline-dock .timeline:not(.is-minimized) .playback-column {
-  grid-template-rows: 34px auto;
-  gap: 4px;
+  grid-template-columns: 34px 64px;
+  grid-template-rows: 56px;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+.speed-dial {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 56px;
+  border-radius: 6px;
+  color: var(--map-blue);
+  background: var(--app-background);
+  cursor: grab;
+  touch-action: none;
+}
+.speed-dial:active { cursor: grabbing; }
+.speed-dial:focus-within { outline: 1px solid currentColor; }
+.timeline .speed-dial input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.speed-dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+.speed-dial__arc { opacity: .25; stroke-width: 2; }
+.speed-dial__progress,
+.speed-dial__needle { stroke-width: 2; filter: drop-shadow(0 0 2px currentColor); }
+.speed-dial__ticks { opacity: .7; }
+.speed-dial output {
+  position: absolute;
+  inset: auto 0 3px;
+  color: #eef9fb;
+  font: 800 10px/1 var(--ui-font);
+  text-align: center;
+  pointer-events: none;
 }
 .timeline-dock .time-track-shell {
   --route-axis: 46px;
@@ -3157,6 +3200,7 @@ body.is-hint-mode #hint-mode {
   cursor: grabbing;
 }
 .timeline.is-minimized .timeline__header,
+.timeline.is-minimized .speed-dial,
 .timeline.is-minimized .speed-control,
 .timeline.is-minimized .time-track-shell,
 .timeline.is-minimized datalist {
@@ -3905,7 +3949,7 @@ body.smart-city-trial #scene {
   opacity: 0.82;
 }
 .smart-city-trial .timeline-instruments {
-  grid-template-columns: 155px 70px;
+  grid-template-columns: 155px;
   gap: 12px;
   width: max-content;
   align-items: end;

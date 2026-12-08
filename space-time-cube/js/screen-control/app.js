@@ -18,7 +18,7 @@ import {
 } from "./settings.js?v=20261028-02";
 import { PUBLIC_SURVEY_DATE, ROUTE_SOURCES } from "../../../backend/surveyConfig.js?v=20261025-01";
 import { createLegendFilter } from "../filters/filter-panel.js?v=reset-icon1";
-import { createTimelineInstruments } from "../timeline/instruments.js?v=segment-clock1";
+import { createTimelineInstruments, createSpeedDial } from "../timeline/instruments.js?v=speed-dial1";
 import { create2DMapController } from "./map-2d.js?v=20260809-31";
 import { createMemoTopDownView } from "../data-display/memo-top-down-view.js?v=20261117-orbit2";
 import { applyPerspectiveCameraConstraints } from "./camera.js?v=20260809-02";
@@ -28,7 +28,7 @@ import { createTimelineRange } from "../timeline/timeline-range.js?v=range-hold4
 import { createRouteSelection } from "../data-display/route-selection.js?v=20260801-04";
 import { createPanelStorage } from "../header-footer/panel-storage.js?v=20261123-card-deck-reset1";
 import { createTaskbarVisibility } from "../header-footer/taskbar-visibility.js?v=20260801-02";
-import { createHintMode } from "../hint-mode/hint-mode.js?v=settings-nav1";
+import { createHintMode } from "../hint-mode/hint-mode.js?v=speed-dial1";
 import { createToolbarMenus } from "../header-footer/toolbar-menus.js?v=20261124-language1";
 import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=gen-color1";
 import { createImpressionVolume } from "../impression-visualization/impression-volume.js?v=20261029-perf1";
@@ -62,7 +62,6 @@ const timeRangeStart = document.querySelector("#time-range-start");
 const timeRangeSelection = document.querySelector(".time-range-selection");
 const timeReadout = document.querySelector("#time-readout");
 const speedSlider = document.querySelector("#speed-slider");
-const speedReadout = document.querySelector("#speed-readout");
 const timeLaneElements = [...document.querySelectorAll("[data-time-lane]")];
 const timeLaneFills = timeLaneElements.map((lane) => [...lane.querySelectorAll("[data-time-gauge-fill]")]);
 const timeEventMarkerLanes = new Map(
@@ -76,7 +75,6 @@ const memoScrollViewport = document.querySelector("#memo-scroll-viewport");
 const legendFilterRoot = document.querySelector("#legend-filter");
 const analogClock = document.querySelector("#analog-clock");
 const compassCard = document.querySelector("#compass-card");
-const speedEngine = document.querySelector("#speed-engine");
 const routeSummaryRoot = document.querySelector("#route-summary");
 const siteResetButton = document.querySelector("#site-reset");
 const topTaskbar = document.querySelector(".top-taskbar");
@@ -182,8 +180,8 @@ const viewToggle = createViewToggle({
 const timelineInstruments = createTimelineInstruments({
   clock: analogClock,
   compassCard,
-  speedEngine,
 });
+const speedDial = createSpeedDial(speedSlider, setPlaybackRate);
 const timelineRange = createTimelineRange({
   endSlider: timeSlider,
   startSlider: timeRangeStart,
@@ -239,7 +237,7 @@ function setPendingFilterStored(stored) {
   toggle?.setAttribute("aria-expanded", String(!stored));
   toggle?.setAttribute("aria-label", stored ? "フィルターを開く" : "フィルターを閉じる");
 }
-timelineInstruments.updateSpeed(playbackRate);
+speedDial.update(playbackRate);
 viewToggle.setActive(viewMode);
 
 loadModel(() => {
@@ -254,7 +252,6 @@ timelinePanel.addEventListener("pointerdown", startTimelineDrag);
 timelinePanel.addEventListener("pointermove", moveTimelineDrag);
 timelinePanel.addEventListener("pointerup", endTimelineDrag);
 timelinePanel.addEventListener("pointercancel", endTimelineDrag);
-speedSlider.addEventListener("input", () => setPlaybackRate(Number(speedSlider.value)));
 createTimelineKeyboard({
   getCurrentSeconds: () => Number(timeSlider.value),
   getMaxSeconds: () => Number(timeSlider.max),
@@ -1701,6 +1698,8 @@ function syncTimelineToggleUi(isMinimized) {
 }
 
 function setPlaybackRate(nextRate) {
+  const rate = THREE.MathUtils.clamp(nextRate, Number(speedSlider.min), Number(speedSlider.max));
+  if (rate === playbackRate) return;
   const now = performance.now();
   if (isPlaying) {
     const elapsedSeconds = ((now - playStartMs) / 1000) * playbackScale * playbackRate;
@@ -1709,10 +1708,8 @@ function setPlaybackRate(nextRate) {
     updateTimeline(Math.floor(playStartOffset), { playback: true });
   }
 
-  playbackRate = THREE.MathUtils.clamp(nextRate, Number(speedSlider.min), Number(speedSlider.max));
-  speedSlider.value = String(playbackRate);
-  speedReadout.textContent = `${Number(playbackRate.toFixed(2))}×`;
-  timelineInstruments.updateSpeed(playbackRate);
+  playbackRate = rate;
+  speedDial.update(rate);
 }
 
 function countPointsUntil(points, time) {

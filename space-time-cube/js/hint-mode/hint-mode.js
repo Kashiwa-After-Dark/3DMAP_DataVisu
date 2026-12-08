@@ -49,7 +49,7 @@ const HINTS = [
   { target: "#memo-panel-storage", title: "カード収納", description: "カードデックを画面外へ収納し、地図の表示範囲を広げます。", usage: [usage("クリック", "バー先端の三角形", "カードデックとバーを画面外へ収納します。"), usage("クリック", "収納後の三角形", "カードデックとバーを再表示します。"), usage("収納中", "カードデック", "マウス・キーボードによるカード操作を停止します。")], placement: "left", offsetY: -64 },
   { target: "#play-toggle", title: "再生ボタン", description: "タイムラインの再生・一時停止・リピートを操作します。", usage: [usage("クリック / Space", "再生・一時停止ボタン / キーボード", "再生と一時停止を切り替えます。"), usage("クリック / Space", "再生終了後のリピートボタン / キーボード", "時刻を先頭へ戻して再生します。"), usage("← / →", "キーボード", "18–20、20–22、22–24の区分単位で巻き戻し・スキップします。")], placement: "top", offsetX: 80 },
   { target: ".time-track-shell", title: "シークバー", description: "表示時刻の移動と時間範囲の選択を行います。", usage: [usage("ドラッグ", "時刻つまみ", "表示時刻を移動します。"), usage("ダブルクリック", "時刻つまみ", "二つ目のつまみを作り、時間範囲を選択します。"), usage("ダブルクリック", "つまみ / 青い範囲バー", "つまみを一つへ戻します。"), usage("ドラッグ", "青い範囲バー", "選択時間幅を保ったまま二つのつまみを動かします。"), usage("Shift＋クリック", "二つの時刻つまみ", "再生で動かすつまみを選択します。"), usage("クリック", "レイソル / テラス", "表示する場所を個別に選択・解除します。")], placement: "top", offsetX: 25 },
-  { target: ".speed-control", title: "スピードバー", description: "タイムラインの再生速度を調整します。", usage: [usage("ドラッグ", "SPEEDスライダー", "0.25倍から2倍までの再生速度を変更します。"), usage("確認", "SPEED右側の数値", "現在の再生倍率を確認します。")], placement: "top", offsetX: -48, offsetY: -62 },
+  { target: ".speed-dial", title: "スピードバー", description: "タイムラインの再生速度を調整します。", usage: [usage("クリック／ドラッグ", "速度メーターの円弧", "0.25倍から2倍までの再生速度を変更します。"), usage("確認", "メーター内の数値", "現在の再生倍率を確認します。")], placement: "top", offsetX: -48, offsetY: -62 },
   { target: "#timeline-minimize", title: "タイムライン収納", description: "タイムラインを小さくしてマップの表示範囲を広げます。", usage: [usage("クリック", "タイムライン右端「−」", "タイムラインを最小化します。"), usage("クリック", "最小化後のボタン", "タイムラインを元の大きさへ戻します。")], placement: "left", offsetX: -8, offsetY: -62 },
   { target: ".timeline-instruments", title: "時刻・方角・速度", description: "現在時刻、カメラの方角、タイムラインの再生速度を表示します。", usage: [usage("確認", "アナログ時計", "タイムラインの現在時刻を確認します。"), usage("確認", "コンパス", "カメラ視点が向いている方角を確認します。"), usage("確認", "速度計", "現在のタイムライン再生速度を確認します。")], placement: "top", offsetY: -8 },
   { target: ".data-code-guide", title: "コード説明・担当者", description: "データコードの意味と、各ルートの担当者を確認します。", usage: [usage("クリック", "担当者ボタン", "選んだ担当者のデータを表示します。複数人を同時に選択できます。"), usage("再クリック", "選択中の担当者ボタン", "その担当者を表示対象から外します。"), usage("連続クリック", "「全員」ボタン", "初期担当者・全担当者・追加データを含む全担当者へ順番に切り替えます。"), usage("右クリック", "下部バー", "常時表示と自動収納を切り替えます。自動収納中は画面下端へカーソルを合わせると表示します。")], placement: "top", offsetX: 230 },
@@ -119,7 +119,7 @@ const HINT_ENGLISH = {
     title: "Speed bar",
     description: "Adjusts the timeline playback speed.",
     usage: [
-      usage("Drag", "SPEED slider", "Change playback speed from 0.25× to 2×."),
+      usage("Click / drag", "Speed dial arc", "Change playback speed from 0.25× to 2×."),
       usage("Check", "Value beside SPEED", "Read the current playback speed."),
     ],
   },

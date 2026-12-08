@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru&family=Ubuntu&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=settings-width1" />
+    <link rel="stylesheet" href="./style.css?v=speed-dial1" />
     <style>#memo-list .memo-item.is-current { outline: 2px solid #72c7dc; outline-offset: -2px; }</style>
     <script type="importmap">
       {
@@ -143,12 +143,6 @@
             </section>
           </div>
         </div>
-        <div class="instrument">
-          <div id="speed-engine" class="speed-engine" role="img" aria-label="再生速度 1倍">
-            <i class="speed-engine__needle" data-speed-engine-needle></i>
-            <output class="speed-engine__readout" data-speed-engine-readout>1×</output>
-          </div>
-        </div>
       </aside>
       <section class="timeline" aria-label="時間操作">
         <button
@@ -172,10 +166,16 @@
             <button id="play-toggle" type="button" aria-label="再生" aria-pressed="false" title="再生" disabled>
               <span class="play-toggle__icon" aria-hidden="true"></span>
             </button>
-            <label class="speed-control" for="speed-slider">
-              <span>SPEED</span>
-              <input id="speed-slider" type="range" min="0.25" max="2" step="0.25" value="1" list="speed-marks" />
-              <output id="speed-readout" for="speed-slider">1×</output>
+            <label class="speed-dial" for="speed-slider">
+              <input id="speed-slider" type="range" min="0.25" max="2" step="0.25" value="1" aria-label="再生速度" />
+              <svg viewBox="0 0 64 56" aria-hidden="true">
+                <path class="speed-dial__arc" d="M12.947 41a22 22 0 1 1 38.106 0" />
+                <path class="speed-dial__progress" pathLength="100" d="M12.947 41a22 22 0 1 1 38.106 0" />
+                <g class="speed-dial__ticks"></g>
+                <path class="speed-dial__needle" d="M32 30V14" />
+                <circle cx="32" cy="30" r="1.8" fill="currentColor" />
+              </svg>
+              <output id="speed-readout" for="speed-slider" aria-hidden="true">1×</output>
             </label>
           </div>
           <div class="time-track-shell">
@@ -214,13 +214,6 @@
           </div>
           <output id="time-readout">--:--:--</output>
         </div>
-        <datalist id="speed-marks">
-          <option value="0.25"></option>
-          <option value="0.5"></option>
-          <option value="1"></option>
-          <option value="1.5"></option>
-          <option value="2"></option>
-        </datalist>
       </section>
       </div>
       <section class="data-code-guide" aria-label="データコード説明">
@@ -233,6 +226,6 @@
       </section>
     </main>
 
-    <script type="module" src="./js/screen-control/app.js?v=settings-nav1"></script>
+    <script type="module" src="./js/screen-control/app.js?v=speed-dial1"></script>
   </body>
 </html>

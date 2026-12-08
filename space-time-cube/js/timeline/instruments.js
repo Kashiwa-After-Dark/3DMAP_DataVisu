@@ -4,21 +4,10 @@
 import * as THREE from "three";
 import { renderSegmentClock } from "./segment-clock.js";
 
-export function createTimelineInstruments({ clock, compassCard, speedEngine }) {
+export function createTimelineInstruments({ clock, compassCard }) {
   renderSegmentClock(clock, "--:--");
   addFineTicks(compassCard, { count: 24 });
-  addFineTicks(speedEngine, {
-    count: 15,
-    startAngle: -120,
-    endAngle: 120,
-    includeEnd: true,
-    majorEvery: 0,
-    majorIndexes: new Set([0, 2, 4, 6, 8, 10, 12, 14]),
-  });
-
   const forward = new THREE.Vector3();
-  const speedNeedle = speedEngine.querySelector("[data-speed-engine-needle]");
-  const speedReadout = speedEngine.querySelector("[data-speed-engine-readout]");
   let lastHeading = 0;
   let lastCompassTransform = "";
   let lastCompassLabel = "";
@@ -57,16 +46,76 @@ export function createTimelineInstruments({ clock, compassCard, speedEngine }) {
     }
   }
 
-  function updateSpeed(rate) {
-    const ratio = THREE.MathUtils.clamp((rate - 0.25) / 1.75, 0, 1);
-    const angle = -120 + ratio * 240;
-    const label = `${Number(rate.toFixed(2))}×`;
-    speedNeedle.style.transform = `rotate(${angle}deg)`;
-    speedReadout.textContent = label;
-    speedEngine.setAttribute("aria-label", `再生速度 ${label}`);
+  return { updateTime, updateCompass };
+}
+
+export function createSpeedDial(input, onChange) {
+  const dial = input.closest(".speed-dial");
+  const svg = dial.querySelector("svg");
+  const ticks = dial.querySelector(".speed-dial__ticks");
+  const needle = dial.querySelector(".speed-dial__needle");
+  const progress = dial.querySelector(".speed-dial__progress");
+  const readout = dial.querySelector("output");
+  const [min, max, step] = [input.min, input.max, input.step].map(Number);
+  const steps = Math.round((max - min) / step);
+  let pointer = null;
+  let lastAngle;
+  let angle;
+
+  for (let i = 0; i <= steps; i++) {
+    const tick = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    tick.setAttribute("d", "M32 5v3");
+    tick.setAttribute("transform", `rotate(${-120 + 240 * i / steps} 32 30)`);
+    ticks.append(tick);
   }
 
-  return { updateTime, updateCompass, updateSpeed };
+  function pointerAngle(event) {
+    const rect = svg.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 64 - 32;
+    const y = ((event.clientY - rect.top) / rect.height) * 56 - 30;
+    return Math.hypot(x, y) < 4 ? null : Math.atan2(x, -y) * 180 / Math.PI;
+  }
+
+  function applyAngle() {
+    onChange(min + Math.round((angle + 120) / 240 * steps) * step);
+  }
+
+  dial.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || pointer !== null) return;
+    event.preventDefault();
+    input.focus({ preventScroll: true });
+    lastAngle = pointerAngle(event);
+    angle = THREE.MathUtils.clamp(lastAngle ?? (-120 + 240 * (Number(input.value) - min) / (max - min)), -120, 120);
+    pointer = event.pointerId;
+    dial.setPointerCapture(pointer);
+    if (lastAngle !== null) applyAngle();
+  });
+  dial.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== pointer) return;
+    const next = pointerAngle(event);
+    if (next === null) return;
+    if (lastAngle !== null) {
+      angle = THREE.MathUtils.clamp(angle + (next - lastAngle + 540) % 360 - 180, -120, 120);
+      applyAngle();
+    }
+    lastAngle = next;
+  });
+  dial.addEventListener("lostpointercapture", (event) => {
+    if (event.pointerId === pointer) pointer = null;
+  });
+  input.addEventListener("input", () => onChange(Number(input.value)));
+
+  return {
+    update(rate) {
+      const ratio = (rate - min) / (max - min);
+      const label = `${rate}×`;
+      input.value = String(rate);
+      input.setAttribute("aria-valuetext", label);
+      needle.setAttribute("transform", `rotate(${-120 + ratio * 240} 32 30)`);
+      progress.setAttribute("stroke-dasharray", `${ratio * 100} 100`);
+      readout.textContent = label;
+    },
+  };
 }
 
 function addFineTicks(dial, {
