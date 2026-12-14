@@ -21,8 +21,8 @@ try {
   const view = createTerraceView(document.querySelector("#map"), syncViewButtons);
   const model = await loadTerraceModel(view.scene, (event) => {
     message.textContent = event.lengthComputable
-      ? `テラスモデルを読み込み中 ${Math.round(event.loaded / event.total * 100)}%`
-      : "テラスモデルを読み込み中";
+      ? `デッキモデルを読み込み中 ${Math.round(event.loaded / event.total * 100)}%`
+      : "デッキモデルを読み込み中";
   });
   view.setBounds(model.bounds, model.tourBounds);
   view.onBeforeRender(model.updateForCamera);

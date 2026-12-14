@@ -153,7 +153,7 @@ export function createPlaceStackCharts(panel) {
 export function createPlaceInsights(root, colorForTag) {
   const dotLanes = 3;
   const dotColumns = (count) => Math.ceil(count / dotLanes);
-  const deckLabel = () => ui("テラス全体", "Whole terrace");
+  const deckLabel = () => ui("デッキ全体", "Whole deck");
 
   function dotBar({ deckTotal, localTotal, localActive }, maximumColumns, period) {
     const graph = node("div", null, "place-dot-bar");
@@ -181,14 +181,14 @@ export function createPlaceInsights(root, colorForTag) {
     const chart = node("div", null, "place-dot-chart");
     const scope = period === null ? ui("全時間", "All times") : COMPARISON_PERIODS[period];
     const comparisonKey = node("div", null, "place-dot-key");
-    comparisonKey.append(node("span", ui("テラス全体", "Whole terrace"), "place-dot-terrace"),
+    comparisonKey.append(node("span", deckLabel(), "place-dot-terrace"),
       node("span", ui("選択場所", "Selected place"), "place-dot-local"));
     if (period !== null) comparisonKey.append(node("span", ui("選択時間帯", "Selected time band"), "place-dot-active"));
     const header = node("div", null, "place-attribute-header");
     header.append(panel.querySelector("h3"), comparisonKey);
     panel.append(header);
-    const heading = node("b", ui("対テラス比", "Share of terrace"), "place-dot-head");
-    heading.title = ui("同じ属性の件数：選択場所 ÷ テラス全体", "Same attribute: selected place / whole terrace");
+    const heading = node("b", ui("対デッキ比", "Share of deck"), "place-dot-head");
+    heading.title = ui("同じ属性の件数：選択場所 ÷ デッキ全体", "Same attribute: selected place / whole deck");
     chart.append(node("strong", scope, "place-dot-head"), heading);
     for (const attribute of ranking) {
       const { id, localTotal, localActive, deckTotal, deckActive } = attribute;
@@ -202,12 +202,12 @@ export function createPlaceInsights(root, colorForTag) {
       cell.append(dots, value);
       const label = node("span", name, "place-dot-label");
       const overview = ui(
-        `${name}：全時間のテラス全体 ${deckTotal}件、選択場所 ${localTotal}件`,
-        `${name}: all times, whole terrace ${deckTotal}, selected place ${localTotal} records`,
+        `${name}：全時間のデッキ全体 ${deckTotal}件、選択場所 ${localTotal}件`,
+        `${name}: all times, whole deck ${deckTotal}, selected place ${localTotal} records`,
       );
       const details = period === null || deckActive === null ? overview : ui(
-        `${overview}／${scope}のテラス全体 ${deckActive}件、選択場所 ${localActive}件（${share}）`,
-        `${overview}; ${scope}: whole terrace ${deckActive}, selected place ${localActive} (${share})`,
+        `${overview}／${scope}のデッキ全体 ${deckActive}件、選択場所 ${localActive}件（${share}）`,
+        `${overview}; ${scope}: whole deck ${deckActive}, selected place ${localActive} (${share})`,
       );
       cell.setAttribute("role", "img");
       cell.setAttribute("aria-label", details);

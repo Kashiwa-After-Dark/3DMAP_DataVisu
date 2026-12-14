@@ -9,7 +9,7 @@ export async function loadTerraceObservations(onProgress = () => {}, { includeSu
   const data = await fetchPublicRouteHistory(PUBLIC_SURVEY_DATE, "ja", {
     onResponse: () => onProgress(0.25, "API応答を受信・データ本体を読み込み中"),
   });
-  await onProgress(0.6, "データを取得・テラスの観察記録を抽出中");
+  await onProgress(0.6, "データを取得・デッキの観察記録を抽出中");
   const findSource = publicSourceLookup(ROUTE_SOURCES);
   const matchesSource = (record) => Boolean(findSource(record));
   const terrace = selectTerraceObservations(data.memos, PUBLIC_SURVEY_DATE, matchesSource);

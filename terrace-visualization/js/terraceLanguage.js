@@ -1,4 +1,4 @@
-/** テラスの表示言語と、保存済み英訳への切り替えを管理する。 */
+/** デッキの表示言語と、保存済み英訳への切り替えを管理する。 */
 let language = "ja";
 const storageKey = "kashiwa-language";
 const keys = ["person", "activity", "place", "impression"];
@@ -17,9 +17,9 @@ export function phraseTranslations(original, translated) {
 }
 
 const labels = new Map(Object.entries({
-  "テラス | Kashiwa After Dark": "Terrace | Kashiwa After Dark",
-  "テラス周辺の拡大3Dマップ": "3D map of the terrace",
-  "画面切り替え": "Other screens", "表示切り替え": "Terrace views",
+  "デッキ | Kashiwa After Dark": "Deck | Kashiwa After Dark",
+  "デッキ周辺の拡大3Dマップ": "3D map of the deck",
+  "画面切り替え": "Other screens", "表示切り替え": "Deck views",
   "タイムキューブ": "Space-Time Cube", "統計": "Statistics",
   "3D地図": "3D map", "上からの2D地図": "2D map", "サンキー図": "Sankey diagram",
   "観察の時間帯": "Observation time", "表示する時間帯": "Time range",
@@ -27,7 +27,7 @@ const labels = new Map(Object.entries({
   "全時間": "All times", "すべてのデータ": "All data",
   "デッキ以外も含めた調査記録を表示": "Include observations outside the deck",
   "詳細を閉じる": "Close details", "さらに表示": "Show more",
-  "解説": "Guided tour", "テラスの解説": "Terrace guided tour", "解説の進み具合": "Tour progress",
+  "解説": "Guided tour", "デッキの解説": "Deck guided tour", "解説の進み具合": "Tour progress",
   "戻る": "Back", "一時停止": "Pause", "次へ": "Next", "閉じる": "Close",
   "行動メッシュの凡例": "Activity legend", "観察記録の詳細": "Observation details",
   "観察記録を閉じる": "Close observations", "観察記録": "Observations",
@@ -44,12 +44,13 @@ export const activityText = (id, label) => ui(label, activityNames[id] ?? ({
   "カテゴリなし": "Uncategorized", "タグなし": "No tag",
 })[label] ?? label);
 const placeNames = {
-  "TR-00": "Terrace", "TR-01": "Escalator", "TR-03": "Station plaza / passage",
-  "TR-04": "In front of the screen", "TR-05": "Bench", "TR-06": "V-shaped terrace",
+  "TR-00": "Deck", "TR-01": "Escalator", "TR-03": "Station plaza / passage",
+  "TR-04": "In front of the screen", "TR-05": "Bench", "TR-06": "V-shaped deck",
   "TR-07": "In front of Aoyama", "TR-08": "In front of the flower shop",
   "TR-09": "Between Aoyama and Bic Camera", "TR-10": "In front of Bic Camera",
 };
-export const placeText = (code, label) => ui(label, placeNames[code] ?? label);
+export const placeText = (code, label) =>
+  ui(label.replaceAll("テラス", "デッキ"), placeNames[code] ?? label.replace(/\bterrace\b/gi, "deck"));
 
 const sankeyNames = new Map(Object.entries({
   "女子学生": "Female students", "女子社会人": "Working women", "女子（属性不詳）": "Women (unspecified)",
@@ -62,7 +63,8 @@ const sankeyNames = new Map(Object.entries({
 }));
 export function sankeyNodeText({ stage, id, label }, labelOverride = label) {
   if (stage === 1) return activityText(id.slice(2), labelOverride);
-  return ui(labelOverride, (stage === 2 && placeNames[id.slice(2)]) || sankeyNames.get(labelOverride) || labelOverride);
+  if (stage === 2) return placeText(id.slice(2), labelOverride);
+  return ui(labelOverride, sankeyNames.get(labelOverride) || labelOverride);
 }
 
 export function bindTerraceLanguage(onChange) {
@@ -90,7 +92,7 @@ export function bindTerraceLanguage(onChange) {
   }
   const apply = () => {
     document.documentElement.lang = language;
-    document.title = ui("テラス | Kashiwa After Dark", "Terrace | Kashiwa After Dark");
+    document.title = ui("デッキ | Kashiwa After Dark", "Deck | Kashiwa After Dark");
     toggle.setAttribute("aria-checked", String(isEnglish()));
     for (const update of bindings) update();
     for (const [link, path] of sharedLinks) link.setAttribute("href", `${path}?lang=${language}`);

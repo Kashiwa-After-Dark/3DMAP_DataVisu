@@ -83,8 +83,8 @@ export function buildTerraceGuide(records, catalog, surveyRecords = null) {
   if (compared.includes(V)) {
     const reactions = impressions(filming, [["楽しそう", /^楽しそう$/u], ["邪魔", /^邪魔$/u]]);
     steps.push({ mode: "sankey", period: MID, chapter: "別の行動と比べる", highlight: [V, "filming"],
-      en: ["Compare another activity", "The V-shaped terrace is both a route and a filming spot",
-        `Filming was tagged in ${filming.length} of ${local(V).length} records here. Compare where people stand to film with the paths others take through the terrace.`,
+      en: ["Compare another activity", "The V-shaped deck is both a route and a filming spot",
+        `Filming was tagged in ${filming.length} of ${local(V).length} records here. Compare where people stand to film with the paths others take through the deck.`,
         "These observations alone do not show whether people changed their route. A next step is to record filming positions and pedestrian paths."],
       title: "V字は、通り道にも撮影の場にもなる",
       text: `${names[V]}では人物観察${local(V).length}件のうち${filming.length}件に撮影タグが付きました。${reactions ? `印象欄には${reactions}。` : ""}撮る人に都合のよい立ち位置と、通る人が歩きたい線が重なるかに注目できます。`,
@@ -110,7 +110,7 @@ export function buildTerraceGuide(records, catalog, surveyRecords = null) {
     const objects = surveyRecords.filter(({ isObject }) => isObject).length;
     steps.push({ mode: "sankey", period: MID, allTime: true, chapter: "時間の範囲",
       en: ["Time scope", "All times keeps the same places",
-        `The 20–22 view has ${slotCount} terrace person observations. All times brings together ${deckCount}. It still excludes records outside the deck.`,
+        `The 20–22 view has ${slotCount} deck person observations. All times brings together ${deckCount}. It still excludes records outside the deck.`,
         "For differences between time periods, read the three columns in the place comparison rather than the combined diagram."],
       title: "「全時間」は、場所を変えずに時間を広げる",
       text: `20–22時のデッキの人物観察${slotCount}件から、全時間の${deckCount}件に切り替えました。デッキ外の記録はまだ含めていません。`,

@@ -5,6 +5,8 @@ import { activityText, isEnglish, sankeyNodeText, ui } from "./terraceLanguage.j
 import { comparisonTrackMatches, impressionPerspective } from "./terraceComparisonModel.js?v=20261202-compare1";
 
 const ALL_TIME_HOVER_MS = 1000;
+const BASE_CHART_WIDTH = 1000;
+const CHART_HEIGHT = 640;
 const stageTitles = [["人", "Who"], ["行動", "Action"], ["場所", "Where"], ["感情", "Feeling"]];
 
 export function sankeyLinkForm(count) {
@@ -129,13 +131,15 @@ export function sankeyRecordMark(x0, x1, y0, y1, count, widthPerRecord) {
     `L${x1+half},${y1}C${x1+half},${mid} ${x0+half},${mid} ${x0+half},${y0}Z` };
 }
 
-function renderChart(layout, graph, mount, tooltip, details, { allTime, overview }) {
+function renderChart(layout, graph, mount, tooltip, details, { allTime, overview, width: viewWidth }) {
   const rows = svgNode("g"), defs = svgNode("defs"), base = svgNode("g", { class: "sankey-tag-base" });
   const accents = svgNode("g", { class: "sankey-tag-accents" });
-  const chart = svgNode("svg", { class: "sankey-chart sankey-tag-chart" + (overview ? " is-overview" : ""), viewBox: "0 0 1000 640",
+  const chart = svgNode("svg", { class: "sankey-chart sankey-tag-chart" + (overview ? " is-overview" : ""), viewBox: `0 0 ${viewWidth} ${CHART_HEIGHT}`,
     "aria-label": ui("人物タグ・行動タグ・場所・感情分類", "Person tags, activity tags, places and feeling tags") });
   chart.append(defs, base, accents, rows);
-  const columns = [184, 438, 638, 831];
+  const firstColumn = 184, lastColumn = 831;
+  const columns = [firstColumn, 438, 638, lastColumn].map((x) =>
+    x + (x - firstColumn) / (lastColumn - firstColumn) * (viewWidth - BASE_CHART_WIDTH));
   const personShift = [0, 14, 20];
   const nodeOrder = (a, b) => (a.personStep ?? 0) - (b.personStep ?? 0) ||
     a.order - b.order || a.label.localeCompare(b.label, "ja");
@@ -259,8 +263,8 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
     for (const [offset, opacity] of [[0, 0], [0.24, 0], [0.72, 0.8], [1, 1]]) {
       gradient.append(svgNode("stop", { offset, "stop-color": "#fff", "stop-opacity": opacity }));
     }
-    const mask = svgNode("mask", { id, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1000, height: 640 });
-    mask.append(svgNode("rect", { width: 1000, height: 640, fill: `url(#${id}-fade)` }));
+    const mask = svgNode("mask", { id, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: viewWidth, height: CHART_HEIGHT });
+    mask.append(svgNode("rect", { width: viewWidth, height: CHART_HEIGHT, fill: `url(#${id}-fade)` }));
     defs.append(gradient, mask);
     meshMasks.set(stage, `url(#${id})`);
     return meshMasks.get(stage);
@@ -298,8 +302,8 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
       const previous = new Set(endpointIds.flatMap((key) => shared.get(key) ?? []));
       if (previous.size) {
         const maskId = `sankey-${prefix}-overlap-${index}`;
-        const mask = svgNode("mask", { id: maskId, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1000, height: 640 });
-        mask.append(svgNode("rect", { width: 1000, height: 640, fill: "white" }));
+        const mask = svgNode("mask", { id: maskId, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: viewWidth, height: CHART_HEIGHT });
+        mask.append(svgNode("rect", { width: viewWidth, height: CHART_HEIGHT, fill: "white" }));
         for (const marked of previous) mask.append(svgNode("use", { href: marked.href, ...marked.ink }));
         geometry.append(mask);
         group.setAttribute("mask", `url(#${maskId})`);
@@ -317,7 +321,7 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
     layer.replaceChildren(...output);
   }
   drawFlows(base, tracks, "base");
-  let pinned = null, shown = null, hoverTimer, related = [];
+  let pinned = null, pinnedOptions, shown = null, hoverTimer, related = [];
   function show(item) {
     if (shown === item) return;
     shown = item;
@@ -344,6 +348,7 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
   function select(item, options = {}) {
     clear(true);
     pinned = item;
+    pinnedOptions = options;
     chart.classList.add("has-pinned-selection");
     item.element?.setAttribute("aria-pressed", "true");
     show(item);
@@ -357,7 +362,7 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
     rows.append(svgNode("text", { x: columns[stage], y: 30, class: "sankey-stage-label" }, heading));
     const tier = nodes.filter((node) => node.stage === stage).sort(nodeOrder);
     const labelY = (node) => atY(node, (node.y0 + node.y1) / 2);
-    const labelSize = stage === 0 ? 10 : stage === 2 && tier.length > 35 ? 9 : 12;
+    const labelSize = stage === 0 ? 15 : stage === 2 && tier.length > 35 ? 14 : 17;
     const visibleLabels = [];
     for (const node of [...tier].sort((a, b) => (b.value ?? 0) - (a.value ?? 0))) {
       if (Number.isFinite(node.y0) && visibleLabels.every((other) => Math.abs(labelY(other) - labelY(node)) >= labelSize + 1)) {
@@ -382,9 +387,10 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
           `h4` + edgeAlong(node, y + (height || 1), y, 4) + "Z" })
         : svgNode("rect", { ...attrs, x, y: y - (height ? 0 : 0.5), width: 4, height: height || 1 });
       category.append(svgNode("rect", { x: x - 6, y: middle - Math.max(5, height / 2), width: 16, height: Math.max(10, height), fill: "transparent" }), bar);
-      const maxGlyphs = stage === 0 ? 16 : 17;
-      const glyphs = [...name], visibleName = glyphs.length > maxGlyphs ? glyphs.slice(0, maxGlyphs - 1).join("") + "…" : name;
       const onRight = stage === 3;
+      const labelRoom = onRight ? viewWidth - x - 12 : x - 11;
+      const maxGlyphs = Math.min(stage === 0 ? 16 : 17, Math.floor(labelRoom / labelSize));
+      const glyphs = [...name], visibleName = glyphs.length > maxGlyphs ? glyphs.slice(0, maxGlyphs - 1).join("") + "…" : name;
       const text = svgNode("text", { x: onRight ? x + 9 : x - 8, y: middle, "font-size": labelSize,
         class: "sankey-category-label" + (onRight ? " is-after" : "") + (visibleLabels.includes(node) ? "" : " is-crowded") }, visibleName);
       category.append(text);
@@ -412,7 +418,11 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
   chart.addEventListener("keydown", (event) => { if (event.key === "Escape") clear(true); });
   mount.replaceChildren(chart);
   return {
-    element: chart, clear, hasSelection: () => pinned !== null,
+    element: chart, width: viewWidth, clear, hasSelection: () => pinned !== null,
+    getSelection: () => pinned && { item: pinned, options: pinnedOptions },
+    restoreSelection({ item, options }) {
+      select({ ...item, element: items.get(item.node?.id)?.element }, options);
+    },
     highlightComparison(selection) {
       const matching = tracks.filter((track) => comparisonTrackMatches({
         ...track, nodes: track.nodes.map((id, stage) => stage === 1 ? "1:" + items.get(id).node.activityTag : id),
@@ -624,6 +634,26 @@ export function createTerraceSankey(root) {
   const details = createSankeyDetails(root);
   let library, chart, revision = 0;
   const allTimeCharts = new Map();
+  let currentView;
+  const chartWidth = () => {
+    const { width, height } = mount.getBoundingClientRect();
+    return height > 0 ? Math.max(BASE_CHART_WIDTH, Math.floor(width / height * CHART_HEIGHT)) : BASE_CHART_WIDTH;
+  };
+  function draw(view, width) {
+    const { sankey, records, catalog, includeAllPlaces, allTime } = view;
+    const graph = buildTerraceSankey(records, catalog, { includeAllPlaces, tagLayout: true });
+    chart = renderChart(sankey, graph, mount, tooltip, details, { allTime, overview: allTime && includeAllPlaces, width });
+    if (allTime) allTimeCharts.set(includeAllPlaces, { ...view, chart });
+  }
+  new ResizeObserver(() => {
+    if (!chart || !currentView || root.hidden) return;
+    const width = chartWidth();
+    if (chart.width === width) return;
+    const selection = chart.getSelection();
+    chart.clear();
+    draw(currentView, width);
+    if (selection) chart.restoreSelection(selection);
+  }).observe(mount);
   function status(text) {
     const label = document.createElement("p");
     label.className = "sankey-status";
@@ -635,11 +665,13 @@ export function createTerraceSankey(root) {
       const current = ++revision;
       chart?.clear();
       chart = null;
+      currentView = null;
       tooltip.hidden = true;
       const english = isEnglish();
       const cached = allTime ? allTimeCharts.get(includeAllPlaces) : null;
-      if (cached && cached.records === records && cached.catalog === catalog && cached.english === english) {
+      if (cached && cached.records === records && cached.catalog === catalog && cached.english === english && cached.chart.width === chartWidth()) {
         chart = cached.chart;
+        currentView = cached;
         mount.replaceChildren(chart.element);
         return;
       }
@@ -649,9 +681,8 @@ export function createTerraceSankey(root) {
         const { sankey } = await library;
         if (allTime) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (current !== revision) return;
-        const graph = buildTerraceSankey(records, catalog, { includeAllPlaces, tagLayout: true });
-        chart = renderChart(sankey, graph, mount, tooltip, details, { allTime, overview: allTime && includeAllPlaces });
-        if (allTime) allTimeCharts.set(includeAllPlaces, { records, catalog, chart, english });
+        currentView = { sankey, records, catalog, includeAllPlaces, allTime, english };
+        draw(currentView, chartWidth());
       } catch (error) {
         library = null;
         if (current === revision) status(ui("サンキー図を表示できませんでした", "Could not display the Sankey diagram"));

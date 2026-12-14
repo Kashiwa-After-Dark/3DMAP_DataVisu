@@ -4,12 +4,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>テラス | Kashiwa After Dark</title>
+    <title>デッキ | Kashiwa After Dark</title>
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Kiwi+Maru&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=20261208-deck-counts-layout" />
+    <link rel="stylesheet" href="./style.css?v=20261214-sankey-side-details" />
     <script type="importmap">
       {
         "imports": {
@@ -21,7 +21,7 @@
   </head>
   <body>
     <main id="app" class="model-only">
-      <canvas id="map" aria-label="テラス周辺の拡大3Dマップ"></canvas>
+      <canvas id="map" aria-label="デッキ周辺の拡大3Dマップ"></canvas>
       <div id="terrace-place-labels" hidden></div>
       <div class="model-mode-tools" hidden>
       <button id="terrace-reload" class="terrace-identity" type="button" lang="en" aria-label="Reload Deck Visualization" title="Reload">
@@ -117,12 +117,12 @@
         <ul aria-label="観察記録"></ul>
       </section>
       <header class="header">
-        <a class="brand" href="../space-time-cube/" title="スペースタイムキューブへ戻る">KASHIWA AFTER DARK<span>TERRACE MAP</span></a>
+        <a class="brand" href="../space-time-cube/" title="スペースタイムキューブへ戻る">KASHIWA AFTER DARK<span>DECK MAP</span></a>
         <button id="data-toggle" class="data-toggle" type="button" aria-label="観察データの表示切替" aria-expanded="true" aria-controls="observations"><i data-lucide="list"></i><span>観察データ</span><b id="data-count">—</b></button>
       </header>
       <section class="place-title" aria-label="表示対象">
         <span class="eyebrow"><i></i> FOCUS AREA</span>
-        <h1>テラス</h1>
+        <h1>デッキ</h1>
         <p>駅前デッキ・プラザ前</p><p>場所コードの範囲に対応 · GPS未校正</p>
       </section>
       <section class="people-controls" aria-label="行動の模式表示">
@@ -131,7 +131,7 @@
         <p id="people-flow-status" role="status"></p>
       </section>
       <div class="north" aria-label="北の方角（未校正）" hidden><span id="north-arrow">↑</span><b>N</b></div>
-      <aside id="observations" aria-label="テラスの観察データ">
+      <aside id="observations" aria-label="デッキの観察データ">
         <div class="observations-heading"><div><h2>観察データ</h2><p><span id="survey-date">—</span> · TR</p></div><output id="observation-count">—件</output><button id="reload-data" class="icon-button" type="button" aria-label="観察データを再読み込み" title="観察データを再読み込み"><i data-lucide="refresh-cw"></i></button></div>
         <div class="data-filters">
           <div class="period-filter" role="group" aria-label="観察時間帯"><button type="button" data-period="all" aria-pressed="true">すべて</button><button type="button" data-period="0" aria-pressed="false">18–20</button><button type="button" data-period="1" aria-pressed="false">20–22</button><button type="button" data-period="2" aria-pressed="false">22–24</button></div>
@@ -151,11 +151,11 @@
         <button class="icon-button" type="button" id="station-monitor" title="駅前モニターを見る" aria-label="駅前モニターを見る"><i data-lucide="monitor"></i></button>
         <button class="icon-button" type="button" id="zoom-in" title="拡大" aria-label="拡大"><i data-lucide="zoom-in"></i></button>
         <button class="icon-button" type="button" id="zoom-out" title="縮小" aria-label="縮小"><i data-lucide="zoom-out"></i></button>
-        <button class="icon-button" type="button" id="reset-view" title="テラス全体に戻す" aria-label="テラス全体に戻す"><i data-lucide="locate-fixed"></i></button>
+        <button class="icon-button" type="button" id="reset-view" title="デッキ全体に戻す" aria-label="デッキ全体に戻す"><i data-lucide="locate-fixed"></i></button>
         <button class="icon-button" type="button" id="fullscreen" title="全画面表示" aria-label="全画面表示" aria-pressed="false"><i data-lucide="maximize"></i></button>
       </section>
       <footer class="footer">
-        <div class="focus-key"><i></i><span>テラス</span><small>teras.glb</small></div>
+        <div class="focus-key"><i></i><span>デッキ</span><small>teras.glb</small></div>
         <label class="context-toggle"><input id="show-context" type="checkbox" checked /><span>駅・プラザを表示</span></label>
         <output id="view-status">斜め視点</output>
       </footer>
@@ -164,7 +164,7 @@
         <div class="terrace-loading-content">
           <div class="terrace-loading-header">
             <span class="spinner" aria-hidden="true"></span>
-            <h1 id="load-title">テラスを読み込み中</h1>
+            <h1 id="load-title">デッキを読み込み中</h1>
           </div>
           <p id="load-message" role="status">画面を起動中</p>
           <div class="terrace-loading-progress">
@@ -187,16 +187,16 @@
       </section>
       <noscript><p class="noscript">地図を表示するにはJavaScriptを有効にしてください。</p></noscript>
     </main>
-    <dialog id="terrace-slides" aria-label="テラスの解説">
+    <dialog id="terrace-slides" aria-label="デッキの解説">
       <button id="terrace-slides-close" type="button" aria-label="解説を閉じる" title="解説を閉じる" autofocus>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
       </button>
     </dialog>
     <script type="module">
-      import("./js/modelOnly.js?v=20261208-deck-counts-layout").catch((error) => {
+      import("./js/modelOnly.js?v=20261214-deck-labels").catch((error) => {
         console.error("Terrace startup failed", error);
         document.querySelector("#load-state").classList.add("is-error");
-        document.querySelector("#load-title").textContent = "テラスを開けませんでした";
+        document.querySelector("#load-title").textContent = "デッキを開けませんでした";
         document.querySelector("#load-message").textContent = "画面の起動に失敗しました。";
         document.querySelector("#retry").hidden = false;
       });

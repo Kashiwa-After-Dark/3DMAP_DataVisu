@@ -43,7 +43,7 @@ export function createStationMonitor({ view, model, date }) {
     }
     line("KASHIWA STATION / 柏駅", 70, 46, "#82d5cb");
     if (!active) {
-      line("TERRACE OBSERVATIONS", 286, 44);
+      line("DECK OBSERVATIONS", 286, 44);
       line(date, 370, 36, "#b7c5ca");
     } else {
       line(`${content.date}   ${content.period} / 観察記録 ${content.count}件`, 128, 35);

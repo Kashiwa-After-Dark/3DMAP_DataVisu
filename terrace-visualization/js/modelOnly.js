@@ -10,7 +10,7 @@ import { createImpressionCloud, prewarmImpressionFont } from "./impressionCloud.
 import { createTerracePlacePins } from "./terracePlacePins.js?v=20261206-layer-fade";
 import { loadTerraceObservations } from "./observationData.js?v=20261203-place-comparison1";
 import { buildPlaceCatalog } from "./placeSummaryModel.js";
-import { createTerraceSankey } from "./terraceSankey.js?v=20261207-activity-palette";
+import { createTerraceSankey } from "./terraceSankey.js?v=20261214-readable-chart";
 import { bindTerraceFooter } from "./terraceFooter.js?v=20261206-sankey-footer-controls";
 import { readDeckView, deckViewParams } from "./deckViewState.js?v=20261207-2d-period";
 import { bindSlideOverlay } from "./slideOverlay.js";
@@ -237,7 +237,7 @@ try {
   console.error("Terrace model initialization failed", error);
   currentStage.dataset.status = "failed";
   loading.classList.add("is-error");
-  loading.querySelector("h1").textContent = "テラスを開けませんでした";
+  loading.querySelector("h1").textContent = "デッキを開けませんでした";
   message.textContent = currentStage.querySelector("span").textContent + "に失敗しました。";
   loading.querySelector("#retry").hidden = false;
 }

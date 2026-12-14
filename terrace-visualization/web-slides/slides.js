@@ -442,9 +442,9 @@ function renderSlide(nextIndex, updateHash) {
 
 document.documentElement.lang = state.lang;
 document.documentElement.classList.toggle("is-embedded", embedded);
-document.title = ui("テラスの解説 | Kashiwa After Dark", "Terrace slides | Kashiwa After Dark");
+document.title = ui("デッキの解説 | Kashiwa After Dark", "Deck slides | Kashiwa After Dark");
 returnLink.href = terraceLink();
-returnLink.querySelector("span").textContent = ui("テラスに戻る", "Back to terrace");
+returnLink.querySelector("span").textContent = ui("デッキに戻る", "Back to deck");
 language.textContent = ui("EN", "JA");
 language.lang = ui("en", "ja");
 language.setAttribute("aria-label", ui("英語に切り替える", "Switch to Japanese"));

@@ -13,7 +13,7 @@ export function bindSlideOverlay(trigger, { getParams, onVisibility, onSelectVie
     if (dialog.open) return;
     const params = getParams();
     params.set("embedded", "1");
-    const title = ui("テラスの解説", "Terrace slides");
+    const title = ui("デッキの解説", "Deck slides");
     dialog.setAttribute("aria-label", title);
     close.title = ui("解説を閉じる", "Close slides");
     close.setAttribute("aria-label", close.title);
