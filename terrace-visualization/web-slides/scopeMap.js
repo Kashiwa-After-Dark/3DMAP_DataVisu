@@ -3,11 +3,11 @@ import { Box3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createMeshGrid } from "../js/activityMeshModel.js?v=20261124-local-cells1";
 import { FOCUS_OBJECTS, MODEL_URL } from "../js/config.js?v=20261112-regions1";
-import { loadTerraceObservations } from "../js/observationData.js";
+import { loadTerraceObservations } from "../js/observationData.js?v=20261215-wd-place-codes";
 import { readPeopleAreas } from "../js/peopleRegionGeometry.js";
 import { placeRegionCode } from "../js/placeRegionNames.js";
 import { buildPlaceCatalog } from "../js/placeSummaryModel.js";
-import { placeText } from "../js/terraceLanguage.js?v=20261202-language1";
+import { placeText } from "../js/terraceLanguage.js?v=20261215-wd-place-codes";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 

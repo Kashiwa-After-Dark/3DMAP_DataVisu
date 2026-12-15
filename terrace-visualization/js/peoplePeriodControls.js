@@ -2,10 +2,10 @@
  * ファイル概要: 10月23日の観察記録を3時間帯に分け、人型デモの表示と再生を操作する。
  */
 import { createIcons, Play, Pause } from "https://cdn.jsdelivr.net/npm/lucide@0.468.0/+esm";
-import { filterTerraceObservations } from "./observationModel.js?v=20261123-ring-categories1";
+import { filterTerraceObservations } from "./observationModel.js?v=20261215-wd-place-codes";
 import { advancePeriodPlayback, PERIOD_DURATION_MS, timelineObservationCounts } from "./periodPlayback.js?v=20261208-deck-intervals";
 import { buildPlaceCatalog } from "./placeSummaryModel.js";
-import { ui } from "./terraceLanguage.js?v=20261202-language1";
+import { ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 
 const PERIODS = ["18–20", "20–22", "22–24"];
 

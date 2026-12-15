@@ -1,9 +1,9 @@
 /**
  * ファイル概要: テラスの観察一覧と選択内容をサイドパネルへ表示する。
  */
-import { filterTerraceObservations } from "./observationModel.js";
+import { displayPlaceCode, filterTerraceObservations } from "./observationModel.js?v=20261215-wd-place-codes";
 import { buildPlaceCatalog, formatPlaceNames } from "./placeSummaryModel.js";
-import { createPlaceSummary } from "./placeSummary.js";
+import { createPlaceSummary } from "./placeSummary.js?v=20261215-wd-place-codes";
 
 const AGE_NAMES = { child: "中学生以下", high_school: "高校生", university: "大学生", young: "若い社会人", adult: "中高年", senior: "高齢者", mixed: "年齢混合", unknown: "不明" };
 const GENDER_NAMES = { male: "男性", female: "女性", mixed: "混合", unknown: "不明" };
@@ -71,7 +71,7 @@ export function createObservationPanel({ onChange, onSelect, mapPlacementAvailab
       title.textContent = record.subject;
       const fields = document.createElement("dl");
       for (const [label, value] of [
-        ["時刻", formatTime(record.time)], ["場所コード", record.placeCodes.join(" / ")], ["場所の定義", record.placeMeanings.map((item) => `${item.code} ${item.meaning}`).join(" / ")], ["場所", record.place],
+        ["時刻", formatTime(record.time)], ["場所コード", record.placeCodes.map(displayPlaceCode).join(" / ")], ["場所の定義", record.placeMeanings.map((item) => `${displayPlaceCode(item.code)} ${item.meaning}`).join(" / ")], ["場所", record.place],
         ["年齢", record.isObject ? "" : AGE_NAMES[record.age] || record.age], ["性別", record.isObject ? "" : GENDER_NAMES[record.gender] || record.gender],
         ["グループ", record.isObject ? "" : record.groupType],
         ["人物タグ", record.personTags.join(" / ")],
@@ -105,7 +105,7 @@ export function createObservationPanel({ onChange, onSelect, mapPlacementAvailab
       button.setAttribute("aria-pressed", "false");
       const metadata = document.createElement("span");
       metadata.className = "observation-meta";
-      metadata.textContent = `${formatTime(record.time)} · ${formatPlaceNames(record, state.catalog)} · ${record.isObject ? "物" : "人"}${record.hasLocation ? "" : " · 座標なし"}`;
+      metadata.textContent = `${formatTime(record.time)} · ${displayPlaceCode(formatPlaceNames(record, state.catalog))} · ${record.isObject ? "物" : "人"}${record.hasLocation ? "" : " · 座標なし"}`;
       const subject = document.createElement("strong");
       subject.textContent = record.subject;
       const action = document.createElement("span");

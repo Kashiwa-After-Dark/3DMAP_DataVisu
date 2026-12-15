@@ -3,7 +3,10 @@
  */
 const CODE_FIELDS = ["placeCode", "place_code", "locationCode", "location_code"];
 
-const normalizeCode = (value) => typeof value === "string" ? value.normalize("NFKC").trim().toUpperCase() : "";
+// The GLB uses the original TR region names. Match both API prefixes to those regions.
+const normalizeCode = (value) => typeof value === "string"
+  ? value.normalize("NFKC").trim().toUpperCase().replace(/^WD(?=[-_]?\d)/u, "TR") : "";
+export const displayPlaceCode = (label) => label.replace(/\bTR(?=[-_]?\d+\b)/gu, "WD");
 
 export function getPlaceCodes(record) {
   for (const source of [record, record.original]) {
@@ -18,7 +21,7 @@ export function getPlaceCodes(record) {
   for (const place of [record.place, record.original?.place]) {
     if (place && typeof place === "object" && typeof place.code === "string") return [normalizeCode(place.code)].filter(Boolean);
     if (typeof place !== "string") continue;
-    const value = place.normalize("NFKC").trim().toUpperCase();
+    const value = normalizeCode(place);
     const code = value.match(/^TR[A-Z0-9_-]*/)?.[0];
     if (code) return [code];
   }
@@ -53,7 +56,7 @@ export function selectTerraceObservations(memos, date, matchesSource = () => tru
       id: record.observationId || `terrace-${index}`,
       placeCode: placeCodes[0] || "",
       placeCodes,
-      placeMeanings: Array.isArray(record.placeMeanings) ? record.placeMeanings.filter((item) => placeCodes.includes(normalizeCode(item.code))).map((item) => ({ code: normalizeCode(item.code), meaning: String(item.meaning || "") })) : [],
+      placeMeanings: Array.isArray(record.placeMeanings) ? record.placeMeanings.filter((item) => placeCodes.includes(normalizeCode(item.code))).map((item) => ({ code: normalizeCode(item.code), meaning: normalizeCode(item.code).startsWith("TR") ? String(item.meaning || "").replaceAll("テラス", "デッキ") : String(item.meaning || "") })) : [],
       time,
       period: observationPeriod(time),
       lat: hasLocation ? lat : null,

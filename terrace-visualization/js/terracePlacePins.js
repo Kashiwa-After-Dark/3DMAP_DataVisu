@@ -1,6 +1,6 @@
 /** Projects the names of the deck's authored places above their 3D pins. */
 import * as THREE from "three";
-import { placeText, ui } from "./terraceLanguage.js?v=20261202-language1";
+import { placeText, ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 import { readPeopleAreas } from "./peopleRegionGeometry.js";
 import { expandPlaceFootprint, placeComponentCenters } from "./terracePlaceDotModel.js?v=20261206-central-bench";
 import { createTerracePlaceDots } from "./terracePlaceDots.js?v=20261206-layer-fade";

@@ -1,6 +1,7 @@
 /**
  * ファイル概要: 場所コード別の集計結果を画面へ描画する。
  */
+import { displayPlaceCode } from "./observationModel.js?v=20261215-wd-place-codes";
 import { summarizePlaces } from "./placeSummaryModel.js";
 
 export function createPlaceSummary(root, onSelect) {
@@ -27,13 +28,13 @@ export function createPlaceSummary(root, onSelect) {
         button.className = "place-summary-row";
         button.style.setProperty("--place-color", row.color);
         button.setAttribute("aria-pressed", String(selectedCode === row.code));
-        button.setAttribute("aria-label", `${row.label}、${row.total}件`);
-        button.title = `${row.code} · ${row.label} / 座標なし ${row.unplaced}件`;
+        button.setAttribute("aria-label", `${displayPlaceCode(row.label)}、${row.total}件`);
+        button.title = `${displayPlaceCode(row.code)} · ${displayPlaceCode(row.label)} / 座標なし ${row.unplaced}件`;
         const title = document.createElement("span");
         title.className = "place-summary-title";
         const swatch = document.createElement("i");
         const name = document.createElement("span");
-        name.textContent = row.label;
+        name.textContent = displayPlaceCode(row.label);
         const count = document.createElement("b");
         count.textContent = `${row.total}件`;
         title.append(swatch, name, count);

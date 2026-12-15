@@ -1,5 +1,5 @@
 /** Opens the standalone guide in a lazy, same-origin dialog over the live deck. */
-import { ui } from "./terraceLanguage.js?v=20261202-language1";
+import { ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 
 export function bindSlideOverlay(trigger, { getParams, onVisibility, onSelectView }) {
   const dialog = document.querySelector("#terrace-slides");

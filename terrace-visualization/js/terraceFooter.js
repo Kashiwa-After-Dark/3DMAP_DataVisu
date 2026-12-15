@@ -1,6 +1,6 @@
 /** Renders the view-specific color keys in the shared terrace footer. */
 import { IMPRESSION_COLORS } from "./impressionCloudModel.js?v=20261126-calm-flow1";
-import { ui } from "./terraceLanguage.js?v=20261202-language1";
+import { ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 
 const feelings = [
   ["positive", "ポジティブ", "Positive"],

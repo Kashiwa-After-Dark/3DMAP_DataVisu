@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { readPeopleAreas } from "./peopleRegionGeometry.js";
 import { IMPRESSION_COLORS, summarizePlaceImpressions } from "./impressionCloudModel.js?v=20261126-calm-flow1";
-import { isEnglish, recordText } from "./terraceLanguage.js?v=20261202-language1";
+import { isEnglish, recordText } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 
 const WEB_FONT = '64px "DotGothic16"';
 const FONT = `${WEB_FONT}, "Yu Gothic UI", Meiryo, sans-serif`;

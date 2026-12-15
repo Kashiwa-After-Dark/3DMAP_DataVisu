@@ -1,4 +1,6 @@
 /** テラスの表示言語と、保存済み英訳への切り替えを管理する。 */
+import { displayPlaceCode } from "./observationModel.js?v=20261215-wd-place-codes";
+
 let language = "ja";
 const storageKey = "kashiwa-language";
 const keys = ["person", "activity", "place", "impression"];
@@ -49,7 +51,8 @@ const placeNames = {
   "TR-07": "In front of Aoyama", "TR-08": "In front of the flower shop",
   "TR-09": "Between Aoyama and Bic Camera", "TR-10": "In front of Bic Camera",
 };
-export const placeText = (code, label) => ui(label, placeNames[code] ?? label);
+export const placeText = (code, label) =>
+  ui(displayPlaceCode(label.replaceAll("テラス", "デッキ")), placeNames[code] ?? displayPlaceCode(label.replace(/\bterrace\b/gi, "deck")));
 
 const sankeyNames = new Map(Object.entries({
   "女子学生": "Female students", "女子社会人": "Working women", "女子（属性不詳）": "Women (unspecified)",
