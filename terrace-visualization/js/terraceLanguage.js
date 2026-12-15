@@ -94,7 +94,7 @@ export function bindTerraceLanguage(onChange) {
   }
   const apply = () => {
     document.documentElement.lang = language;
-    document.title = ui("デッキ | Kashiwa After Dark", "Deck | Kashiwa After Dark");
+    document.title = ui("サンキー図 | Kashiwa After Dark", "Sankey diagram | Kashiwa After Dark");
     toggle.setAttribute("aria-checked", String(isEnglish()));
     for (const update of bindings) update();
     for (const [link, path] of sharedLinks) link.setAttribute("href", `${path}?lang=${language}`);

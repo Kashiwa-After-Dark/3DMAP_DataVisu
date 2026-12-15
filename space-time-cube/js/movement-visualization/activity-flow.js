@@ -11,7 +11,7 @@ import { createActivityPlaybackHead } from "./activity-playback-head.js?v=202610
 import { createRouteActivityLine } from "./route-activity-line.js?v=20261109-dots1";
 import { collectStationDirections, directionSymbols } from "./station-direction-model.js?v=20261101-02";
 import { routeDirectionBins } from "./route-direction-color.js?v=20261102-local-gradient1";
-import { collectStayingActivities, applyStayingStyle, isInStayingZone } from "./staying-activity-model.js";
+import { collectStayingActivities, applyStayingStyle, isInStayingZone } from "./staying-activity-model.js?v=api-tags1";
 import { createStayingActivityPoints } from "./staying-activity-points.js";
 import { createActivityLayerFilter } from "./activity-layer-filter.js";
 

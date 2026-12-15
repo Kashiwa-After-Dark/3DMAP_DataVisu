@@ -2,7 +2,7 @@
  * ファイル概要: 柏駅へ向かう・離れる観察を条件別に集計する。
  */
 import { nearestSegment } from "./average-route-model.js?v=20261029-03";
-import { isStationaryObservation } from "./route-activity-density.js?v=20261029-01";
+import { isStationaryObservation } from "./route-activity-density.js?v=api-tags1";
 
 export function collectStationDirections({ period, memos, currentTime, rangeStart, matches = () => true }) {
   const totals = { to_station: 0, from_station: 0, unknown: 0, stationary: 0, unplaced: 0 };

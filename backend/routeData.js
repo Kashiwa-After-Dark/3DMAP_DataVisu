@@ -32,6 +32,7 @@ export async function loadRouteDataset(sources) {
           record.memo ? `メモ: ${record.memo}` : ''].filter(Boolean).join(' / '),
         subject: record.subject || '', place: record.place || '',
         activity: record.activity || '', impression: record.impression || '',
+        activityClassification: record.activityClassification ?? null,
         emotionAnalysis: record.emotionAnalysis || null,
         observedEmotionAnalysis: record.observedEmotionAnalysis || null,
         translations: record.translations || {}, translationStatus: record.translationStatus || 'missing',

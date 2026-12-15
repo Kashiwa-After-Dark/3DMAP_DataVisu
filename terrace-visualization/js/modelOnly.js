@@ -12,8 +12,7 @@ import { loadTerraceObservations } from "./observationData.js?v=20261215-wd-plac
 import { buildPlaceCatalog } from "./placeSummaryModel.js";
 import { createTerraceSankey } from "./terraceSankey.js?v=20261214-readable-chart";
 import { bindTerraceFooter } from "./terraceFooter.js?v=20261206-sankey-footer-controls";
-import { readDeckView, deckViewParams } from "./deckViewState.js?v=20261207-2d-period";
-import { bindSlideOverlay } from "./slideOverlay.js";
+import { readDeckView } from "./deckViewState.js?v=20261207-2d-period";
 import { createLoadingProgress } from "./loadingProgress.js?v=20261128-load-progress1";
 import { bindTerraceLanguage, ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 
@@ -86,8 +85,7 @@ try {
   const prepareStatus = document.querySelector("#prepare-2d");
   const app = document.querySelector(".model-only");
   const requestedView = readDeckView(location.search);
-  const guideLink = document.querySelector("#terrace-guide-toggle");
-  app.dataset.mapView = "3d";
+  app.dataset.mapView = "sankey";
   let periodControls = null;
   let overhead = null, overheadReady = null, modeRevision = 0;
   let deckRoute = null;
@@ -124,7 +122,7 @@ try {
   deckRoute.visible = startIn3d;
   const people = createPeopleDemo({ view, model, factory: figures });
   const impressionCloud = createImpressionCloud(view, model, canvas, [
-    ...toolbar.querySelectorAll("nav"), document.querySelector(".people-period-control"), document.querySelector("#terrace-guide-toggle"),
+    ...toolbar.querySelectorAll("nav"), document.querySelector(".people-period-control"),
   ]);
   const sankey = createTerraceSankey(document.querySelector("#terrace-sankey"));
   if (recordsStage.dataset.status !== "done") await showStage("records", recordsStage.dataset.detail);
@@ -194,33 +192,9 @@ try {
   });
   if (requestedView.period !== null || requestedView.allTime || requestedView.allData) {
     periodControls.setSankeyScope({ period: requestedView.period ?? undefined,
-      allTime: requestedView.view === "sankey" && requestedView.allTime, allData: requestedView.allData }, false);
-    if (requestedView.view === "2d" && requestedView.allTime) periodControls.setMapAllTime(true, false);
+      allTime: requestedView.allTime, allData: requestedView.allData }, false);
   }
-  if (requestedView.view && requestedView.view !== "3d") await selectMode(requestedView.view);
-  else if (!startIn3d) await selectMode("2d");
-  else await periodControls.setMode("3d", true);
-  function updateGuideLink() {
-    const params = deckViewParams({ ...periodControls.getDeckScope(), view: app.dataset.mapView,
-      lang: document.documentElement.lang });
-    guideLink.href = `./web-slides/?${params}`;
-    return params;
-  }
-  updateGuideLink();
-  guideLink.addEventListener("pointerenter", updateGuideLink);
-  guideLink.addEventListener("focus", updateGuideLink);
-  bindSlideOverlay(guideLink, {
-    getParams: updateGuideLink,
-    onVisibility(open) {
-      view.setRenderSuspended(open);
-      periodControls.resetPlaybackClock();
-    },
-    onSelectView(mode) {
-      if (mode === app.dataset.mapView) return;
-      clearComparisonSelection();
-      selectMode(mode);
-    },
-  });
+  await selectMode("sankey");
   await showStage("draw", "表示内容を準備済み・最初の描画を待機中");
   await new Promise((resolve) => {
     const unsubscribe = view.onRender(() => { unsubscribe(); resolve(); });
@@ -237,6 +211,7 @@ try {
   console.error("Terrace model initialization failed", error);
   currentStage.dataset.status = "failed";
   loading.classList.add("is-error");
+  loading.hidden = false;
   loading.querySelector("h1").textContent = "デッキを開けませんでした";
   message.textContent = currentStage.querySelector("span").textContent + "に失敗しました。";
   loading.querySelector("#retry").hidden = false;

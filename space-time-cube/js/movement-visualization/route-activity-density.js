@@ -1,12 +1,12 @@
 /**
  * ファイル概要: ルート上の滞在行動と観察密度を集計する。
  */
-import { getActivityType } from "../../../backend/activityClassifier.js?v=20261028-02";
+import { cubeActivityTags } from "../filters/activities/activity-filter.js?v=api-tags1";
 import { nearestSegment } from "./average-route-model.js?v=20261029-03";
 
 export function isStationaryObservation(memo) {
   return memo.isPeople && !String(memo.motion || "").split("|").some((motion) => ["walking", "running", "cycling"].includes(motion))
-    && getActivityType(memo).id !== "passing";
+    && !cubeActivityTags(memo).some(({ id }) => id === "passing" || id === "movement");
 }
 
 export function collectRouteActivityDensity({ period, memos, currentTime = Infinity, rangeStart = -Infinity, matches = () => true, referenceMax }) {
@@ -19,7 +19,7 @@ export function collectRouteActivityDensity({ period, memos, currentTime = Infin
     const hit = nearestSegment(memo.world, cells, 30);
     if (!hit) continue;
     records += 1;
-    const activity = getActivityType(memo);
+    const activity = cubeActivityTags(memo)[0];
     for (const bin of bins) {
       const distance = Math.hypot(hit.x - bin.cell.center.x, hit.z - bin.cell.center.z);
       const weight = Math.max(0, 1 - distance / 30);

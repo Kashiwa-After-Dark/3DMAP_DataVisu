@@ -9,7 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru&family=Ubuntu&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=timeline-compact-padding1" />
+    <link rel="stylesheet" href="./style.css?v=research-controls1" />
+    <link rel="stylesheet" href="./research-chrome.css?v=research-text-nav1" />
     <style>#memo-list .memo-item.is-current { outline: 2px solid #72c7dc; outline-offset: -2px; }</style>
     <script type="importmap">
       {
@@ -20,10 +21,10 @@
       }
     </script>
   </head>
-  <body class="smart-city-trial">
+  <body class="smart-city-trial research-chrome">
     <main id="app">
       <canvas id="scene" aria-label="柏駅3Dマップ"></canvas>
-      <nav class="top-taskbar" aria-label="表示モード">
+      <nav class="top-taskbar research-header" aria-label="表示モード">
         <button
           id="site-reset"
           class="system-identity"
@@ -35,69 +36,12 @@
           <span>SPACE-TIME CUBE VISUALIZATION SYSTEM / LIVE OVERVIEW</span>
         </button>
         <div class="toolbar-actions">
-          <a id="statistics-link" class="toolbar-page-link" href="../statistics/" aria-label="統計画面" title="統計画面">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16v5M16 14v7M20 10v11m2-18-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15M4 18v3M8 14v7"/></svg>
-          </a>
-          <a id="terrace-link" class="toolbar-page-link" href="../terrace-visualization/" aria-label="テラスマップ" title="テラスマップ">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 7h4l2 2h8l2-2h3v6l-3.5 3.5H10l-2.5 3H5l1.5-3H4l-1.5-2Zm8 5.5h3m2.5 0h3"/></svg>
-          </a>
+          <a id="terrace-link" class="toolbar-page-link research-view-link" href="../terrace-visualization/" aria-label="サンキー図" title="サンキー図">サンキー図</a>
         </div>
-        <div class="top-taskbar__compass">
-          <div class="compass-dial" role="img" aria-label="カメラの方角">
-            <div id="compass-card" class="compass-card">
-              <div class="compass-north">
-                <i class="compass-north-arrow"></i>
-              </div>
-              <b class="compass-direction compass-direction--n">N</b>
-              <b class="compass-direction compass-direction--e">E</b>
-              <b class="compass-direction compass-direction--s">S</b>
-              <b class="compass-direction compass-direction--w">W</b>
-            </div>
-          </div>
-        </div>
-      </nav>
-      <div class="toolbar-menu toolbar-menu--settings" data-toolbar-menu="settings">
-        <button class="toolbar-menu__toggle" type="button" data-toolbar-menu-toggle aria-expanded="false" aria-label="設定" title="設定">
-          <span class="toolbar-menu__icon toolbar-menu__icon--settings" aria-hidden="true">⚙</span>
-          <b>SETTINGS</b>
+        <button id="language-toggle" class="language-toggle research-language" type="button" role="switch" aria-checked="false" aria-label="Switch to English">
+          <span aria-hidden="true">JA</span><span aria-hidden="true">EN</span>
         </button>
-        <div class="toolbar-menu__panel toolbar-menu__panel--settings" data-toolbar-menu-panel>
-          <div class="toolbar-menu__row">
-            <span>MAP VIEW</span>
-            <div class="view-toggle" aria-label="表示切り替え">
-              <button id="view-3d" class="is-active" type="button" aria-pressed="true">3D</button>
-              <button id="view-2d" type="button" aria-pressed="false">2D</button>
-            </div>
-          </div>
-          <div class="toolbar-menu__row">
-            <span>CUBE VIEW</span>
-            <div class="view-toggle" aria-label="キューブ表示切替">
-              <button id="cube-overview" class="is-active" type="button" aria-pressed="true">通常表示</button>
-              <button id="cube-fieldwork" type="button" aria-pressed="false">周回比較表示</button>
-            </div>
-          </div>
-          <div class="toolbar-menu__row">
-            <span>LANGUAGE</span>
-            <button id="language-toggle" class="language-toggle" type="button" data-toolbar-menu-keep-open aria-label="Switch to English">
-              <span data-language-option="ja">日本語</span>
-              <i aria-hidden="true">/</i>
-              <span data-language-option="en">EN</span>
-            </button>
-          </div>
-          <div class="toolbar-menu__row">
-            <span>GUIDE</span>
-            <button
-              id="hint-mode"
-              class="hint-mode-toggle"
-              type="button"
-              data-hint-mode-button
-              aria-label="ヒントを表示"
-              aria-pressed="false"
-              title="ヒントを表示"
-            >?</button>
-          </div>
-        </div>
-      </div>
+      </nav>
       <aside id="legend-filter" class="age-legend is-stored" aria-label="データ説明と絞り込み">
         <button
           class="legend-filter__toggle"
@@ -122,31 +66,9 @@
         title="カードデックを収納"
       ><span aria-hidden="true"></span></button>
       <div class="timeline-dock">
-      <aside class="timeline-instruments" aria-label="時刻と再生速度">
-        <div class="instrument">
-          <div id="clock-control">
-            <section id="range-clock" aria-label="開始・終了時刻" style="position:relative">
-              <button type="button" data-clock="reset" aria-label="時間範囲を18:00から24:00に戻す" title="時間範囲をリセット" style="position:absolute;right:0;bottom:calc(100% + 2px)"></button>
-              <div style="display:flex;align-items:center;justify-content:center;gap:.35rem">
-                <div style="display:grid;gap:.2rem">START
-                  <button type="button" data-clock="start" value="300" aria-label="開始時刻を5分進める">▲</button>
-                  <output id="clock-start" style="font-family:monospace">--:--</output>
-                  <button type="button" data-clock="start" value="-300" aria-label="開始時刻を5分戻す">▼</button>
-                </div>
-                <span aria-hidden="true">→</span>
-                <div style="display:grid;gap:.2rem">END
-                  <button type="button" data-clock="end" value="300" aria-label="終了時刻を5分進める">▲</button>
-                  <output id="clock-end" style="font-family:monospace">--:--</output>
-                  <button type="button" data-clock="end" value="-300" aria-label="終了時刻を5分戻す">▼</button>
-                </div>
-              </div>
-            </section>
-          </div>
-        </div>
-      </aside>
         <button
           id="timeline-minimize"
-          class="timeline-tab"
+          class="timeline-tab research-timeline-tab"
           type="button"
           aria-label="タイムラインを収納"
           aria-expanded="true"
@@ -204,7 +126,7 @@
               </div>
             </div>
             <i class="time-range-selection" aria-hidden="true"></i>
-            <input id="time-slider" type="range" min="0" max="0" step="1" value="0" aria-label="表示時刻" />
+            <input id="time-slider" type="range" min="0" max="0" step="1" value="0" aria-label="範囲終了時刻" />
             <input
               id="time-range-start"
               type="range"
@@ -213,16 +135,19 @@
               step="1"
               value="0"
               aria-label="範囲開始時刻"
-              hidden
             />
           </div>
           <output id="time-readout">--:--:--</output>
         </div>
       </section>
       </div>
-      <section class="data-code-guide" aria-label="データコード説明">
+      <section class="data-code-guide research-footer" aria-label="データコード説明">
+        <div class="view-toggle cube-display-modes" aria-label="キューブ表示切替">
+          <button id="cube-overview" class="is-active" type="button" aria-pressed="true">通常表示</button>
+          <button id="cube-fieldwork" type="button" aria-pressed="false">周回比較表示</button>
+        </div>
         <span class="data-code-guide__group" id="lap-count-guide" hidden>帯の太さ＝観察人数（範囲は下限）</span>
-        <div class="data-code-guide__group gen-guide"><b>GEN</b>
+        <div class="data-code-guide__group gen-guide"><b>観察対象</b>
           <span><i class="legend-filter__option" data-shape="m" aria-hidden="true"><span>M</span></i>男性</span>
           <span><i class="legend-filter__option" data-shape="f" aria-hidden="true"><span>F</span></i>女性</span>
           <span><i class="legend-filter__option" data-shape="x" aria-hidden="true"><span>X</span></i>男女混合</span>
@@ -231,6 +156,6 @@
       </section>
     </main>
 
-    <script type="module" src="./js/screen-control/app.js?v=lap-count-width1"></script>
+    <script type="module" src="./js/screen-control/app.js?v=subdued-grid1"></script>
   </body>
 </html>

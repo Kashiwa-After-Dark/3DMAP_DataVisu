@@ -7,7 +7,7 @@ import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=202
 import { createImpressionVolumeModel, collectImpressionVolumes } from "./impression-volume-model.js?v=20261029-db2";
 import { createDensityDomain, buildImpressionDensity } from "./impression-density.js?v=20261029-db2";
 import { createImpressionFluid } from "./impression-fluid.js?v=20261029-perf1";
-import { getPerspectiveImpressionType } from "./emotion-perspective.js?v=20261029-db1";
+import { getPerspectiveImpressionType } from "./emotion-perspective.js?v=api-perspective1";
 
 export function createImpressionVolume({ parent, memos, project, startTime, endTime, heightForTime }) {
   const locatedMemos = memos.map((memo) => ({ ...memo, original: memo, world: memo.hasLocation ? project(memo) : null }));

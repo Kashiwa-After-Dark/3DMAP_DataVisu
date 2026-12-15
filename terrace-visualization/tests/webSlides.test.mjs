@@ -17,8 +17,8 @@ test("the guide preserves the terrace view, language, period and Sankey scope", 
 test("the terrace guide merges classification into the bilingual scope slide", async () => {
   const terrace = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const guide = await readFile(new URL("../web-slides/index.html", import.meta.url), "utf8");
-  assert.match(terrace, /<a id="terrace-guide-toggle" href="\.\/web-slides\/"/);
-  assert.match(terrace, /class="terrace-guide-tools">\s*<button id="terrace-language-toggle"[\s\S]*?<\/button>\s*<a id="terrace-guide-toggle"/);
+  assert.doesNotMatch(terrace, /id="terrace-guide-toggle"/);
+  assert.match(guide, /http-equiv="refresh" content="0; url=\.\.\/"/);
   assert.match(terrace, /<dialog id="terrace-slides"/);
   assert.doesNotMatch(terrace, /<iframe/);
   assert.doesNotMatch(guide, /<(header|footer)\b/);
@@ -66,7 +66,7 @@ test("the cover and tutorials share the PowerPoint cursor asset", async () => {
   const root = new URL("../web-slides/", import.meta.url);
   const [cursor, css, script] = await Promise.all(["assets/deck-cursor.svg", "style.css", "slides.js"]
     .map((name) => readFile(new URL(name, root), "utf8")));
-  assert.match(cursor, /fill="#fff2cc".*\n.*fill="#32302d"/);
+  assert.match(cursor, /fill="#fff2cc".*\r?\n.*fill="#32302d"/);
   assert.match(css, /\.dot-pointer\s*\{[^}]+deck-cursor\.svg/);
   assert.match(script, /"dot-pointer cover-pointer"/);
   assert.match(script, /"dot-pointer tutorial-pointer"/);

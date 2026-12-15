@@ -20,7 +20,8 @@ export const INITIAL_CENTER_GEO = {
 
 export const BACKGROUND_COLOR = 0x020611;
 export const MAP_BLUE_COLOR = 0x00a7ff;
-export const GRID_COLOR_LINES = 0x0b2338;
+export const MAP_WIREFRAME_COLOR = 0x689bd4;
+export const GRID_COLOR_LINES = 0x253854;
 export const PLAYBACK_DURATION_SECONDS = 30;
 export const ROUTE_BASE_COLOR = MAP_BLUE_COLOR;
 export const TIME_BASE_Y = 3;

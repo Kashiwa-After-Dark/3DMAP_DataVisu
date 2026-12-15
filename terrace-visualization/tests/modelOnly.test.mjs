@@ -49,7 +49,7 @@ test("startup exposes download and local preparation as distinct stages", async 
   assert.match(model, /loadAsync\(url, onProgress\);\s*await onStage\("decode"\);\s*gltf = await loader\.parseAsync[\s\S]+?await onStage\("layers"\)/);
   assert.match(controls, /renderPeriod\(true, initial\)/);
   assert.match(controls, /people\.waitForTextures\(\(done, total\)/);
-  assert.match(startup, /await periodControls\.setMode\("3d", true\);[\s\S]+?view\.onRender\([\s\S]+?loading\.hidden = true/);
+  assert.match(startup, /await selectMode\("sankey"\);[\s\S]+?view\.onRender\([\s\S]+?loading\.hidden = true/);
 });
 
 test("records start before the model load and the 2D layer is imported only by its preparation path", async () => {
@@ -67,18 +67,19 @@ test("the initial 3D choice is read from its button, never the app container", a
   assert.match(startup, /const startIn3d = toolbar\.querySelector\('button\[data-map-view="3d"\]'\)\.getAttribute\("aria-pressed"\) === "true"/);
 });
 
-test("icon-only time-cube and statistics navigation precedes the view switch", async () => {
+test("research navigation links the time cube and Sankey diagram", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const switchStart = html.indexOf('<nav class="model-view-switch"');
-  const switchEnd = html.indexOf("</nav>", switchStart) + "</nav>".length;
-  const iconSwitch = html.slice(html.indexOf('<nav class="model-screen-navigation"'), switchEnd);
   assert.match(html, /class="model-mode-tools"/);
   assert.ok(html.indexOf('class="model-screen-navigation"') < html.indexOf('class="model-view-switch"'));
-  assert.match(html, /href="\.\.\/space-time-cube\/" aria-label="タイムキューブ" data-tooltip="タイムキューブ">\s*<svg[^>]*aria-hidden="true"[^>]*>\s*<path[^>]*>\s*<polyline/);
+  assert.match(html, /href="\.\.\/space-time-cube\/" aria-label="タイムキューブ">タイムキューブ<\/a>[\s\S]*?id="terrace-language-toggle"/);
   assert.match(html, /data-map-view="3d" aria-label="3D地図"[^>]*data-tooltip="3D地図"><i/);
   assert.match(html, /data-map-view="2d" aria-label="上からの2D地図"[^>]*data-tooltip="上からの2D地図"><i/);
-  assert.doesNotMatch(iconSwitch, /<span>[^<]+<\/span>/);
   assert.doesNotMatch(html, /aria-current="page"/);
-  assert.match(html, /href="\.\.\/statistics\/" aria-label="統計" data-tooltip="統計"><i/);
-  await readFile(new URL("../../statistics/index.html", import.meta.url));
+  assert.doesNotMatch(html, /href="\.\.\/statistics\//);
+  assert.match(html, /class="model-view-switch"[^>]*inert[^>]*display: none/);
+  const cube = await readFile(new URL("../../space-time-cube/index.html", import.meta.url), "utf8");
+  assert.match(cube, /href="\.\.\/terrace-visualization\/" aria-label="サンキー図"[^>]*>サンキー図<\/a>[\s\S]*?id="language-toggle"/);
+  assert.doesNotMatch(cube, /href="\.\.\/statistics\//);
+  const startup = await readFile(new URL("../js/modelOnly.js", import.meta.url), "utf8");
+  assert.match(startup, /await selectMode\("sankey"\);/);
 });

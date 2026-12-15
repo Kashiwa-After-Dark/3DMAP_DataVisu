@@ -1,8 +1,8 @@
 /**
  * ファイル概要: 行動データを移動・滞在の画面表示用データへ整理する。
  */
-import { getActivityType } from "../../../backend/activityClassifier.js?v=20261028-02";
-import { isStationaryObservation } from "./route-activity-density.js?v=20261029-01";
+import { cubeActivityTags } from "../filters/activities/activity-filter.js?v=api-tags1";
+import { isStationaryObservation } from "./route-activity-density.js?v=api-tags1";
 
 export function routeBinsForView(bins, view) {
   return bins.map((bin) => view === "movement"
@@ -14,7 +14,7 @@ export function summarizeStationaryActivities(memos) {
   const groups = new Map();
   for (const memo of memos) {
     if (!isStationaryObservation(memo)) continue;
-    const type = getActivityType(memo);
+    const type = cubeActivityTags(memo)[0];
     if (!groups.has(type.id)) groups.set(type.id, { ...type, records: 0, people: 0 });
     const group = groups.get(type.id);
     group.records += 1;

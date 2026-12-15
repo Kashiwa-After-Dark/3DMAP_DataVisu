@@ -4,12 +4,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>デッキ | Kashiwa After Dark</title>
+    <title>サンキー図 | Kashiwa After Dark</title>
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Kiwi+Maru&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=20261214-sankey-side-details" />
+    <link rel="stylesheet" href="./style.css?v=sankey-steady-timeline1" />
+    <link rel="stylesheet" href="../space-time-cube/research-chrome.css?v=research-text-nav1" />
     <script type="importmap">
       {
         "imports": {
@@ -19,31 +20,24 @@
       }
     </script>
   </head>
-  <body>
+  <body class="research-chrome research-sankey">
     <main id="app" class="model-only">
       <canvas id="map" aria-label="デッキ周辺の拡大3Dマップ"></canvas>
       <div id="terrace-place-labels" hidden></div>
-      <div class="model-mode-tools" hidden>
+      <div class="model-mode-tools">
       <button id="terrace-reload" class="terrace-identity" type="button" lang="en" aria-label="Reload Deck Visualization" title="Reload">
-        <strong>DECK <wbr>VISUALIZATION</strong>
+        <strong>SANKEY <wbr>DIAGRAM</strong>
         <span>KASHIWA AFTER DARK</span>
       </button>
-      <nav class="model-screen-navigation" aria-label="画面切り替え">
-        <a href="../space-time-cube/" aria-label="タイムキューブ" data-tooltip="タイムキューブ">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <path d="M12 2.5 21 7.5V16.5L12 21.5 3 16.5V7.5L12 2.5ZM3 7.5l9 5 9-5M12 18.5v3" />
-            <polyline points="6,15.8 9,13.6 12.8,16.7 18,11.8" />
-          </svg>
-        </a>
-        <a href="../statistics/" aria-label="統計" data-tooltip="統計"><i data-view-icon="chart-no-axes-combined"></i></a>
-      </nav>
       <div class="terrace-guide-tools">
-        <button id="terrace-language-toggle" type="button" role="switch" aria-label="English" aria-checked="false">
+        <nav class="model-screen-navigation" aria-label="画面切り替え">
+          <a class="research-view-link" href="../space-time-cube/" aria-label="タイムキューブ">タイムキューブ</a>
+        </nav>
+        <button id="terrace-language-toggle" class="research-language" type="button" role="switch" aria-label="English" aria-checked="false">
           <span aria-hidden="true">JA</span><span aria-hidden="true">EN</span>
         </button>
-        <a id="terrace-guide-toggle" href="./web-slides/" aria-label="解説" aria-haspopup="dialog" data-tooltip="解説"><i data-view-icon="book-open" aria-hidden="true"></i></a>
       </div>
-      <nav class="model-view-switch" aria-label="表示切り替え">
+      <nav class="model-view-switch" aria-label="表示切り替え" inert style="display: none">
         <span class="view-switch-knob" aria-hidden="true"></span>
         <button type="button" data-map-view="3d" aria-label="3D地図" aria-pressed="true" data-tooltip="3D地図"><i data-view-icon="box"></i></button>
         <button type="button" data-map-view="2d" aria-label="上からの2D地図" aria-pressed="false" data-tooltip="上からの2D地図"><i data-view-icon="map"></i></button>
@@ -54,7 +48,10 @@
         <dialog id="deck-overview-panel" aria-labelledby="deck-overview-title"></dialog>
       </div>
       <section class="people-period-control" aria-label="観察の時間帯" hidden>
-        <div class="deck-timeline">
+        <button type="button" id="deck-timeline-minimize" class="research-timeline-tab" aria-label="タイムラインを最小化" aria-expanded="true" aria-controls="deck-timeline">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        </button>
+        <div class="deck-timeline" id="deck-timeline">
           <button type="button" id="people-demo-pause" aria-label="時間帯の自動送りを一時停止" disabled><i data-period-icon="pause"></i></button>
           <div id="deck-timeline-track" class="deck-timeline-track" role="group" aria-label="表示する時間帯">
             <div class="deck-timeline-periods">
@@ -67,7 +64,6 @@
             </div>
           </div>
           <output class="deck-timeline-current" hidden></output>
-          <button type="button" id="deck-timeline-minimize" aria-label="タイムラインを最小化" aria-expanded="true" aria-controls="deck-timeline-track"><span aria-hidden="true"></span></button>
         </div>
       </section>
       <section id="terrace-sankey" aria-label="サンキー図" hidden>
@@ -84,7 +80,7 @@
         </div>
         <span class="sankey-tooltip" aria-hidden="true" hidden></span>
       </section>
-      <footer class="terrace-footer">
+      <footer class="terrace-footer research-footer">
         <div class="terrace-3d-footer">
           <div class="terrace-3d-controls" role="group" aria-label="3Dマップの表示">
             <button type="button" data-terrace-layer="places" aria-pressed="true">場所</button>
@@ -160,7 +156,7 @@
         <output id="view-status">斜め視点</output>
       </footer>
       <p id="prepare-2d" role="status" hidden></p>
-      <section class="load-state terrace-loading" id="load-state" aria-labelledby="load-title">
+      <section class="load-state terrace-loading" id="load-state" hidden aria-labelledby="load-title">
         <div class="terrace-loading-content">
           <div class="terrace-loading-header">
             <span class="spinner" aria-hidden="true"></span>
@@ -193,9 +189,10 @@
       </button>
     </dialog>
     <script type="module">
-      import("./js/modelOnly.js?v=20261215-wd-place-codes").catch((error) => {
+      import("./js/modelOnly.js?v=research-compact1").catch((error) => {
         console.error("Terrace startup failed", error);
         document.querySelector("#load-state").classList.add("is-error");
+        document.querySelector("#load-state").hidden = false;
         document.querySelector("#load-title").textContent = "デッキを開けませんでした";
         document.querySelector("#load-message").textContent = "画面の起動に失敗しました。";
         document.querySelector("#retry").hidden = false;

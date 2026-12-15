@@ -8,9 +8,10 @@ import { getMapPixelRatio } from "./render-quality.js?v=20261029-perf1";
 import {
   BACKGROUND_COLOR,
   COORDINATE_SCALE,
+  MAP_WIREFRAME_COLOR,
   GRID_COLOR_LINES,
   ORIGIN,
-} from "./settings.js";
+} from "./settings.js?v=subdued-grid1";
 
 export function createMapDisplay(canvas) {
   const renderer = new THREE.WebGLRenderer({
@@ -54,8 +55,6 @@ export function createMapDisplay(canvas) {
 
   const groundGrid = new THREE.GridHelper(1600, 80, GRID_COLOR_LINES, GRID_COLOR_LINES);
   groundGrid.position.y = -0.04;
-  groundGrid.material.transparent = true;
-  groundGrid.material.opacity = 0.72;
   groundGrid.material.depthWrite = false;
   scene.add(groundGrid);
 
@@ -150,13 +149,9 @@ function prepareOverviewMaterials(mesh) {
     );
 
     if (isBlue) {
-      return new THREE.MeshStandardMaterial({
+      return new THREE.MeshBasicMaterial({
         name: material?.name || `Overview blue ${index + 1}`,
-        color: 0x003b9e,
-        emissive: 0x0074e8,
-        emissiveIntensity: 0.48,
-        roughness: 0.72,
-        metalness: 0,
+        color: MAP_WIREFRAME_COLOR,
         side: THREE.DoubleSide,
       });
     }

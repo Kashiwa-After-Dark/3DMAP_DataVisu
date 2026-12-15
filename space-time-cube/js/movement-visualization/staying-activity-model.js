@@ -2,8 +2,8 @@
  * ファイル概要: 滞在が多い地点と代表的な滞在行動を判定する。
  */
 import { nearestSegment } from "./average-route-model.js?v=20261029-03";
-import { isStationaryObservation } from "./route-activity-density.js?v=20261029-01";
-import { getActivityType } from "../../../backend/activityClassifier.js?v=20261028-02";
+import { isStationaryObservation } from "./route-activity-density.js?v=api-tags1";
+import { cubeActivityTags } from "../filters/activities/activity-filter.js?v=api-tags1";
 
 export const STAY_DOMINANCE_RATIO = 0.7;
 export const MIN_STAY_RECORDS = 3;
@@ -16,7 +16,7 @@ export function collectStayingActivities(cells, memos) {
     if (!memo.isPeople || !memo.hasLocation || !memo.world) continue;
     const cell = nearestSegment(memo.world, cells, 30)?.segment;
     const staying = !["to_station", "from_station"].includes(memo.direction) && isStationaryObservation(memo);
-    if (staying) points.push({ memo, activity: getActivityType(memo) });
+    if (staying) points.push({ memo, activity: cubeActivityTags(memo)[0] });
     if (!cell) continue;
     const count = counts.get(cell.id);
     const people = Math.max(1, Math.round(Number(memo.count) || 1));

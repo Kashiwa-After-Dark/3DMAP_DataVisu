@@ -26,13 +26,15 @@ export function nextLapPlaybackStep(current, elapsedPosition, end) {
 
 export function createLapObservationLayer({ parent, tracks, memos, project, start, end, heightForTime, getCount }) {
   const group = new THREE.Group();
+  group.renderOrder = 30;
   group.visible = false;
   parent.add(group);
   const selection = new THREE.Group();
+  selection.renderOrder = 31;
   parent.add(selection);
   let selectedMemo = null;
   const selectionMaterial = new THREE.MeshBasicMaterial({
-    transparent: true, opacity: .72, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, opacity: .72, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
   });
   const route = routeSegments(routeFootprint(tracks, project, start), SEGMENT_LENGTH);
   const placements = new Map();
@@ -65,7 +67,7 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
 
   function material(color) {
     if (!materials.has(color)) materials.set(color, new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: .58, depthWrite: false, side: THREE.DoubleSide,
+      color, transparent: true, opacity: .58, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
     }));
     return materials.get(color);
   }
@@ -168,8 +170,8 @@ export function createLapObservationLayer({ parent, tracks, memos, project, star
   }
 
   const selectionPatchMaterial = new THREE.MeshBasicMaterial({
-    color: "#fff3aa", depthWrite: false, transparent: true, opacity: .76,
-    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    color: "#fff3aa", depthTest: false, depthWrite: false, transparent: true, opacity: .76,
+    side: THREE.DoubleSide,
   });
 
   function recordHeight(memo, profile) {

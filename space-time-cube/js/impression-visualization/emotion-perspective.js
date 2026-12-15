@@ -23,8 +23,14 @@ const RULES = {
 };
 
 export function getPerspectiveImpressionType(memo, perspective = "observer") {
-  const stored=storedEmotionId(memo,perspective);
+  const analysis = perspective === "subject"
+    ? memo.observedEmotionAnalysis ?? memo.emotionAnalysis
+    : memo.emotionAnalysis ?? memo.observedEmotionAnalysis;
+  const stored = storedEmotionId({ emotionAnalysis: analysis }, perspective);
   if(stored!==null)return IMPRESSION_TYPES.find(type=>type.id===stored);
+  if ("emotionAnalysis" in memo || "observedEmotionAnalysis" in memo) {
+    return IMPRESSION_TYPES.find(({ id }) => id === "unknown");
+  }
   // These are conservative text-based views of one mixed API field, not reported emotions.
   const text = String(memo.impression || "").trim();
   const id = (RULES[perspective] || RULES.observer).find(([, pattern]) => pattern.test(text))?.[0] || "unknown";

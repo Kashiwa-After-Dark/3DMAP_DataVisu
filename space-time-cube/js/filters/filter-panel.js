@@ -1,24 +1,21 @@
 /**
  * ファイル概要: 絞り込みパネルを作成し、属性・感情・行動の判定結果をまとめる。
  */
-import { ACTIVITY_TYPES } from "../../../backend/activityClassifier.js?v=20261028-02";
-import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=20261029-db1";
-import { matchesActivityFilter } from "./activities/activity-filter.js";
+import { matchesActivityFilter } from "./activities/activity-filter.js?v=api-tags1";
 import { matchesAttributeFilter } from "./attributes/attribute-filter.js?v=guide2";
 import { symbols, groupIcons, pictogram } from "./statistics-pictograms.js";
 import { AGE_STYLES } from "../../../backend/visualEncoding.js?v=20261028-02";
-import { matchesEmotionFilter } from "./emotions/emotion-filter.js";
+import { matchesEmotionFilter } from "./emotions/emotion-filter.js?v=marker-emotions1";
 
-export function createLegendFilter({ root, categories, sources, onChange, onSourcesReset }) {
-  const ageKeys = ["C", "H", "U", "Y", "A", "S", "UN"];
+export function createLegendFilter({ root, categories, sources, activityEntries, onChange, onSourcesReset }) {
+  const ageKeys = ["C", "H", "U", "Y", "A", "S"];
   const groupKeys = ["B", "G", "BG", "GG", "XG", "CP", "FM", "MX", "UN", "OBJ"];
   const allSourceIds = sources.map((source) => source.id);
   const state = {
-    ageCategories: new Set(ageKeys),
+    ageCategories: new Set([...ageKeys, "UN"]),
     groupCategories: new Set(groupKeys),
-    activityTypes: new Set([...ACTIVITY_TYPES.map((entry) => entry.id), "object"]),
-    impressionTypes: new Set([...IMPRESSION_TYPES.map((entry) => entry.id), "object"]),
-    impressionPerspective: "observer",
+    activityTypes: new Set([...activityEntries.map((entry) => entry.id), "object"]),
+    emotionTags: null,
     sources: new Set(allSourceIds),
     minCount: 0,
     maxCount: Infinity,
@@ -50,14 +47,14 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
     document.body.append(template.content);
   }
   codeSelector.append(
-    makeOptionGroup("GEN", ageKeys.map((value) => ({
+    makeOptionGroup("AGE", ageKeys.map((value) => ({
       name: "age-category",
       value,
-      label: AGE_STYLES[value].label,
-      icon: value === "C" ? "c" : "n",
-      iconColor: AGE_STYLES[value].color,
-      color: AGE_STYLES[value].color,
-    })), "survey-age"),
+      label: value,
+      range: AGE_STYLES[value].label,
+      title: getCategoryHelp(value),
+      color: categories[value].color,
+    })), "age"),
     makeOptionGroup("GROUP", groupKeys.map((value) => ({
       name: "group-category",
       value,
@@ -78,7 +75,7 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
   const header = makeHeader({
     countReadout,
     onReset: () => {
-      resetState(state, root, allSourceIds);
+      resetState(state, root, allSourceIds, activityEntries);
       onSourcesReset?.();
       onChange?.();
     },
@@ -99,7 +96,6 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
       button.setAttribute("aria-expanded", String(selected && !root.classList.contains("is-stored")));
       button.tabIndex = selected ? 0 : -1;
     }
-    syncSettingsTabPosition();
   };
   const setStored = (stored) => {
     root.classList.toggle("is-stored", Boolean(stored));
@@ -109,20 +105,9 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
       const expanded = !stored && button.dataset.filterTab === activeTab;
       button.setAttribute("aria-expanded", String(expanded));
     }
-    syncSettingsTabPosition();
-  };
-  const syncSettingsTabPosition = () => {
-    const settingsTab = document.querySelector(".toolbar-menu--settings");
-    if (!settingsTab) return;
-    if (root.classList.contains("is-stored")) {
-      settingsTab.style.removeProperty("top");
-      return;
-    }
-    settingsTab.style.top = `${root.offsetTop + root.offsetHeight + 8}px`;
   };
   setActiveTab(activeTab);
   setStored(root.classList.contains("is-stored"));
-  window.addEventListener("resize", syncSettingsTabPosition);
   syncCountRangeUi(root);
   root.addEventListener("click", (event) => {
     if (event.target.closest(".legend-filter__toggle")) {
@@ -192,10 +177,11 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
     displayModeTabs: [...tabList.querySelectorAll("[data-marker-mode]")],
     setActiveTab,
     getActiveTab: () => activeTab,
-    setVisualCategories: (mode, ids, perspective) => {
-      if (mode === "activity") state.activityTypes = new Set([...ids, "object"]);
-      if (mode === "impression") state.impressionTypes = new Set([...ids, "object"]);
-      if (mode === "impression" && perspective) state.impressionPerspective = perspective;
+    setVisualCategories: (mode, ids) => {
+      if (mode === "activity") state.activityTypes = new Set([
+        ...(ids.size ? ids : activityEntries.map(({ id }) => id)), "object",
+      ]);
+      if (mode === "impression") state.emotionTags = ids;
       onChange?.();
     },
     setStored,
@@ -223,7 +209,7 @@ function makeTabList() {
   tabs.setAttribute("aria-label", "絞り込みとデータ色の切り替え");
   tabs.setAttribute("role", "tablist");
   const definitions = [
-    { id: "filter", label: "GEN", markerMode: "attribute" },
+    { id: "filter", label: "観察対象", markerMode: "attribute" },
     { id: "impression", label: "感情", markerMode: "impression" },
     { id: "activity", label: "行動", markerMode: "activity" },
   ];
@@ -353,6 +339,7 @@ function makeDescription() {
 
 function syncStateFromUi(state, root) {
   state.ageCategories = getCheckedValues(root, "age-category");
+  if (state.ageCategories.size === 6) state.ageCategories.add("UN");
   state.groupCategories = getCheckedValues(root, "group-category");
   state.minCount = Number(root.querySelector('[name="min-count"]')?.value || 0);
   const maximum = Number(root.querySelector('[name="max-count"]')?.value || 30);
@@ -386,7 +373,7 @@ function syncCountRangeUi(root, changedInput) {
   if (readout) readout.textContent = `${min}–${max}${max >= 30 ? '+' : ''}`;
 }
 
-function resetState(state, root, allSourceIds) {
+function resetState(state, root, allSourceIds, activityEntries) {
   for (const input of root.querySelectorAll("input")) {
     if (input.type === "checkbox") input.checked = true;
     if (input.name === "min-count") input.value = "0";
@@ -396,8 +383,8 @@ function resetState(state, root, allSourceIds) {
   syncCountRangeUi(root);
   syncStateFromUi(state, root);
   state.sources = new Set(allSourceIds);
-  state.activityTypes = new Set([...ACTIVITY_TYPES.map((entry) => entry.id), "object"]);
-  state.impressionTypes = new Set([...IMPRESSION_TYPES.map((entry) => entry.id), "object"]);
+  state.activityTypes = new Set([...activityEntries.map((entry) => entry.id), "object"]);
+  state.emotionTags = null;
 }
 
 function getCheckedValues(root, name) {
@@ -434,16 +421,5 @@ function getCategoryShape(value) {
   return {
     CP: "heart",
     UN: "question",
-  }[value] || "";
-}
-
-function getAgeRange(value) {
-  return {
-    C: "0–14",
-    H: "15–18",
-    U: "18–22",
-    Y: "23–34",
-    A: "35–64",
-    S: "65+",
   }[value] || "";
 }

@@ -29,7 +29,8 @@ export function createToolbarMenus({ root }) {
 
     panel.addEventListener("click", (event) => {
       const command = event.target.closest("button, a");
-      if (!command || command.hasAttribute("data-toolbar-menu-keep-open")) return;
+      if (!command || panel.hasAttribute("data-toolbar-menu-keep-open")
+        || command.hasAttribute("data-toolbar-menu-keep-open")) return;
       menu.classList.remove("is-open");
       toggle.setAttribute("aria-expanded", "false");
     });

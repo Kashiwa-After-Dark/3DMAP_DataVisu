@@ -5,6 +5,9 @@ import { translateObservationText } from "./observation-translations.js?v=202610
 
 const UI_ENGLISH = [
   ["観察対象の感情", "SUBJECT EMOTION"],
+  ["観察対象", "GEN"],
+  ["通常表示", "Overview"],
+  ["周回比較表示", "Lap comparison"],
   ["観察者の感情", "OBSERVER FEELING"],
   ["感情の視点", "EMOTION PERSPECTIVE"],
   ["カードデックを表示", "SHOW CARD DECK"],
@@ -128,7 +131,7 @@ export function createLanguageMode({ button, root, onChange }) {
   function syncButton() {
     button.dataset.language = language;
     button.setAttribute("aria-label", language === "ja" ? "Switch to English" : "日本語に切り替え");
-    button.setAttribute("aria-pressed", String(language === "en"));
+    button.setAttribute("aria-checked", String(language === "en"));
   }
 
   function startEnglishUi() {

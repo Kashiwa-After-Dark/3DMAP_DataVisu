@@ -1,3 +1,4 @@
+import { cubeEmotionLegend, cubeEmotionTags } from "../filters/emotions/emotion-filter.js?v=marker-emotions1";
 /**
  * ファイル概要: スペースタイムキューブ画面を起動し、全機能と描画更新を連携する中心ファイルである。
  */
@@ -15,35 +16,30 @@ import {
   TIME_BASE_Y,
   TIME_END_HOUR,
   TIME_START_HOUR,
-} from "./settings.js?v=20261028-02";
+} from "./settings.js?v=brighter-blue-frame1";
 import { PUBLIC_SURVEY_DATE, ROUTE_SOURCES } from "../../../backend/surveyConfig.js?v=20261025-01";
-import { createLegendFilter } from "../filters/filter-panel.js?v=reset-icon1";
-import { createTimelineInstruments, createSpeedDial } from "../timeline/instruments.js?v=speed-dial1";
+import { cubeActivityLegend, cubeActivityTags } from "../filters/activities/activity-filter.js?v=api-tags1";
+import { createLegendFilter } from "../filters/filter-panel.js?v=research-docked1";
+import { createSpeedDial } from "../timeline/instruments.js?v=speed-dial1";
 import { create2DMapController } from "./map-2d.js?v=20260809-31";
 import { createMemoTopDownView } from "../data-display/memo-top-down-view.js?v=20261117-orbit2";
 import { applyPerspectiveCameraConstraints } from "./camera.js?v=20260809-02";
 import { createCoordinateConnector } from "../data-display/coordinate-connector.js?v=20260726-02";
 import { createTimelineKeyboard } from "../timeline/timeline-keyboard.js?v=segment-clock1";
-import { createTimelineRange } from "../timeline/timeline-range.js?v=range-hold4";
+import { createTimelineRange } from "../timeline/timeline-range.js?v=research-range1";
 import { createRouteSelection } from "../data-display/route-selection.js?v=20260801-04";
+import { countNearbyRouteRecords } from "../data-display/route-density.js";
 import { createPanelStorage } from "../header-footer/panel-storage.js?v=20261123-card-deck-reset1";
 import { createTaskbarVisibility } from "../header-footer/taskbar-visibility.js?v=20260801-02";
-import { createHintMode } from "../hint-mode/hint-mode.js?v=timeline-tab1";
-import { createToolbarMenus } from "../header-footer/toolbar-menus.js?v=20261124-language1";
-import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=gen-color1";
-import { createImpressionVolume } from "../impression-visualization/impression-volume.js?v=20261029-perf1";
-import { getPerspectiveImpressionType } from "../impression-visualization/emotion-perspective.js?v=20261029-db1";
-import { createActivityFlow } from "../movement-visualization/activity-flow.js?v=20261109-dots1";
-import { createStationFlowView } from "../movement-visualization/station-flow-view.js?v=20261101-stack1";
-import { createViewToggle } from "./view-mode.js";
+import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=research-docked1";
 import { formatTime } from "../shared/formatters.js";
-import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
+import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=cube-api-tags1";
 import { fetchPublicRouteHistory } from "../../../backend/publicRouteApi.js?v=20261029-db1";
-import { createLapObservationLayer, nextLapPlaybackStep, recordedPeopleCount } from "../lap-observation-layer.js?v=lap-count-width1";
-import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
+import { createLapObservationLayer, nextLapPlaybackStep, recordedPeopleCount } from "../lap-observation-layer.js?v=lap-data-in-front1";
+import { createMapDisplay } from "./map-display.js?v=subdued-grid1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
 import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=filter-deck1";
-import { createLanguageMode, translateDataText } from "../language-mode/language-mode.js?v=20261101-02";
+import { createLanguageMode, translateDataText } from "../language-mode/language-mode.js?v=research-language1";
 import { getObservationVisual } from "../../../backend/visualEncoding.js?v=20261029-db2";
 import { createMemoFilterCache } from "../data-display/memo-filter-cache.js?v=20261029-perf1";
 import { createPlaybackCadence } from "../timeline/playback-cadence.js?v=20261029-perf1";
@@ -58,8 +54,6 @@ const [initialDataset, recordedCounts] = await Promise.all([
 ]);
 const GPX_FILES = initialDataset.sources;
 const canvas = document.querySelector("#scene");
-const view3dButton = document.querySelector("#view-3d");
-const view2dButton = document.querySelector("#view-2d");
 const playToggle = document.querySelector("#play-toggle");
 const timelinePanel = document.querySelector(".timeline");
 const timelineMinimize = document.querySelector("#timeline-minimize");
@@ -79,13 +73,10 @@ const memoPanel = document.querySelector("#memo-panel");
 const memoPanelStorage = document.querySelector("#memo-panel-storage");
 const memoScrollViewport = document.querySelector("#memo-scroll-viewport");
 const legendFilterRoot = document.querySelector("#legend-filter");
-const analogClock = document.querySelector("#analog-clock");
-const compassCard = document.querySelector("#compass-card");
 const routeSummaryRoot = document.querySelector("#route-summary");
 const siteResetButton = document.querySelector("#site-reset");
 const topTaskbar = document.querySelector(".top-taskbar");
 const bottomTaskbar = document.querySelector(".data-code-guide");
-const hintModeButton = document.querySelector("#hint-mode");
 const languageToggle = document.querySelector("#language-toggle");
 const sourcesById = new Map(GPX_FILES.map((source) => [source.id, source]));
 
@@ -125,8 +116,6 @@ let hoveredRouteLine = null;
 let hoverSuppressedMemo = null;
 let selectionHaloTexture = null;
 let legendFilter = null;
-let filterStoredBeforeHint = true;
-let filterTabBeforeHint = "filter";
 let elapsedRouteLines = [];
 let elapsedCurtains = [];
 let playStartMs = 0;
@@ -145,12 +134,7 @@ let activeTimeSpacePeriodIndex = -2;
 let currentLanguage = "ja";
 let markerVisualMode = "attribute";
 let markerDisplayModeController = null;
-let activityFlow = null;
-let impressionVolume = null;
 let timeAxisLevels = [];
-let timeAxisObjects = [];
-let viewBeforeActivity = "3d";
-const stationFlowView = createStationFlowView({ camera: perspectiveCamera, controls, groundGrid, mapGroup, scene, getAxes: () => timeAxisObjects });
 const memoFilterCache = createMemoFilterCache(() => memoPoints, memoMatchesFilters);
 const playbackCadence = createPlaybackCadence();
 const followTarget = new THREE.Vector3();
@@ -172,15 +156,6 @@ const routeSelection = createRouteSelection({
   categories: CATEGORY_STYLES,
   getMemos: (sourceId) => memosBySource.get(sourceId) || [],
 });
-const viewToggle = createViewToggle({
-  view3dButton,
-  view2dButton,
-  onChange: setViewMode,
-});
-const timelineInstruments = createTimelineInstruments({
-  clock: analogClock,
-  compassCard,
-});
 const speedDial = createSpeedDial(speedSlider, setPlaybackRate);
 const timelineRange = createTimelineRange({
   endSlider: timeSlider,
@@ -196,49 +171,29 @@ const memoStorage = createPanelStorage({
   button: memoPanelStorage,
   content: memoScrollViewport,
 });
-createTaskbarVisibility({ bars: [topTaskbar, bottomTaskbar] });
-const hintMode = createHintMode({
-  button: hintModeButton,
-  linkedButtons: [...document.querySelectorAll("[data-hint-mode-button]")],
-  app: document.querySelector("#app"),
-  onActiveChange: (active) => {
-    if (active) {
-      filterStoredBeforeHint = legendFilter?.isStored() ?? legendFilterRoot.classList.contains("is-stored");
-      filterTabBeforeHint = legendFilter?.getActiveTab() ?? "filter";
-      if (legendFilter) legendFilter.setStored(false);
-      else setPendingFilterStored(false);
-      legendFilter?.setActiveTab("filter");
-    } else {
-      legendFilter?.setActiveTab(filterTabBeforeHint);
-      if (legendFilter) legendFilter.setStored(filterStoredBeforeHint);
-      else setPendingFilterStored(filterStoredBeforeHint);
-    }
-  },
-});
-createToolbarMenus({ root: document.querySelector("#app") });
+createTaskbarVisibility({ bars: [topTaskbar] });
+new ResizeObserver(() => {
+  document.body.style.setProperty("--research-footer-height", `${bottomTaskbar.offsetHeight}px`);
+}).observe(bottomTaskbar);
 createLanguageMode({
   button: languageToggle,
   root: document.querySelector("#app"),
   onChange: (language) => {
     currentLanguage = language;
-    hintMode?.setLanguage(language);
-    activityFlow?.setLanguage(language);
-    impressionVolume?.setLanguage(language);
+    const sankeyLink = document.querySelector("#terrace-link");
+    const label = language === "en" ? "Sankey diagram" : "サンキー図";
+    sankeyLink.href = `../terrace-visualization/?lang=${language}`;
+    sankeyLink.textContent = label;
+    sankeyLink.setAttribute("aria-label", label);
+    sankeyLink.title = label;
     if (memoPoints.length) {
-      updateTimeline(Number(timeSlider.value));
+      updateTimeline(timelineRange.getEndSeconds());
       if (activeMemo) revealSelectedMemoCard();
     }
   },
 });
 
-function setPendingFilterStored(stored) {
-  legendFilterRoot.classList.toggle("is-stored", stored);
-  const toggle = legendFilterRoot.querySelector(".legend-filter__toggle");
-  toggle?.setAttribute("aria-expanded", String(!stored));
-  toggle?.setAttribute("aria-label", stored ? "フィルターを開く" : "フィルターを閉じる");
-}
 speedDial.update(playbackRate);
-viewToggle.setActive(viewMode);
 
 loadModel(() => {
   fitCameraToModel();
@@ -249,8 +204,8 @@ playToggle.addEventListener("click", togglePlayback);
 siteResetButton.addEventListener("click", () => window.location.reload());
 timelineMinimize.addEventListener("click", toggleTimelineStorage);
 createTimelineKeyboard({
-  getCurrentSeconds: () => Number(timeSlider.value),
-  getMaxSeconds: () => Number(timeSlider.max),
+  getCurrentSeconds: () => timelineRange.getEndSeconds(),
+  getMaxSeconds: () => timelineRange.getWindowEnd(),
   onTogglePlayback: togglePlayback,
   onSeek: (seconds, options) => {
     stopPlayback(options);
@@ -270,7 +225,6 @@ animate();
 for (const [id, compare] of [["cube-overview", false], ["cube-fieldwork", true]]) {
   document.getElementById(id)?.addEventListener("click", () => {
     if (lapMode === compare) return;
-    if (isPlaying) stopPlayback();
     lapMode = compare;
     document.querySelector("#lap-count-guide").hidden = !compare;
     conventionalMarkers.visible = !compare;
@@ -280,12 +234,8 @@ for (const [id, compare] of [["cube-overview", false], ["cube-fieldwork", true]]
       button.classList.toggle("is-active", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
-    if (lapLayer && compare && !playToggle.disabled) {
-      const start = timelineRange.resetPlayback();
-      startPlayback({ preserveView: true });
-      updateTimeline(start, { playback: true });
-    } else if (lapLayer) {
-      updateTimeline(Number(timeSlider.value), { refreshOnly: true });
+    if (lapLayer) {
+      updateTimeline(timelineRange.getEndSeconds(), { refreshOnly: true });
     }
   });
 }
@@ -321,7 +271,6 @@ function setViewMode(nextMode) {
 
   memoTopDownView.deactivate();
   viewMode = nextMode;
-  viewToggle.setActive(viewMode);
 
   if (viewMode === "2d") {
     cameraMode = "free";
@@ -444,6 +393,7 @@ async function loadGpx() {
     memoList.replaceChildren(emptyMessage);
     playToggle.disabled = true;
     timeSlider.disabled = true;
+    timeRangeStart.disabled = true;
     return;
   }
 
@@ -468,23 +418,9 @@ async function loadGpx() {
   addRouteLines();
   addTimeAxis();
   addMemoPins();
-  activityFlow = createActivityFlow({
-    parent: gpxGroup,
-    tracks: routeTracks,
-    memos: memoPoints,
-    project: geoToWorld,
-    startTime: timelineStart,
-    endTime: timelineEnd,
-    groundHeight: TIME_BASE_Y,
-    heightForTime: timeToHeight,
-  });
-  activityFlow.setLanguage(currentLanguage);
-  impressionVolume = createImpressionVolume({
-    parent: gpxGroup, memos: memoPoints, project: geoToWorld,
-    startTime: timelineStart, endTime: timelineEnd, heightForTime: timeToHeight,
-  });
-  impressionVolume.setLanguage(currentLanguage);
+  const activityEntries = cubeActivityLegend(memoPoints);
   legendFilter = createLegendFilter({
+    activityEntries,
     root: legendFilterRoot,
     categories: CATEGORY_STYLES,
     sources: GPX_FILES,
@@ -495,26 +431,17 @@ async function loadGpx() {
     },
   });
   markerDisplayModeController = createMarkerDisplayMode({
+    activityEntries,
     root: legendFilter.displayModeRoot,
     tabs: legendFilter.displayModeTabs,
-    flowLegend: activityFlow.legend,
-    impressionLegend: impressionVolume.legend,
+    emotionGroups: cubeEmotionLegend(memoPoints.filter((memo) => memo.isPeople)),
     onChange: (mode) => {
-      if (mode === "activity" && markerVisualMode !== "activity") {
-        viewBeforeActivity = viewMode;
-        setViewMode("3d");
-        stationFlowView.activate();
-      } else if (mode !== "activity" && markerVisualMode === "activity") {
-        stationFlowView.deactivate();
-        if (viewBeforeActivity === "2d") setViewMode("2d");
-      }
       markerVisualMode = mode;
-      resize();
       refreshObservationVisuals();
     },
-    onPerspectiveChange: (perspective) => impressionVolume.setPerspective(perspective),
-    onFilterChange: (mode, selectedIds, perspective) => {
-      legendFilter?.setVisualCategories(mode, selectedIds, perspective);
+    onFilterChange: (mode, selectedIds) => {
+      legendFilter.setVisualCategories(mode, selectedIds);
+      refreshObservationVisuals();
     },
   });
   applyFilters();
@@ -537,23 +464,33 @@ function addRouteLines() {
   elapsedRouteLines = [];
   elapsedCurtains = [];
 
-  for (const track of routeTracks) {
+  const routeDensities = routeTracks.map(({ points, sourceId }) =>
+    countNearbyRouteRecords(points, memosBySource.get(sourceId) ?? []));
+  const maximumDensity = routeDensities.reduce((maximum, densities) =>
+    densities.reduce((highest, count) => Math.max(highest, count), maximum), 1);
+  for (const [routeIndex, track] of routeTracks.entries()) {
     const positions = [];
     const colors = [];
-    for (const point of track.points) {
+    const baseColors = [];
+    const alpha = routeDensities[routeIndex].map((count) => 0.25 + 0.75 * Math.sqrt(count / maximumDensity));
+    for (const [index, point] of track.points.entries()) {
       const world = geoToWorld(point);
       positions.push(world.x, timeToHeight(point.time), world.z);
-      colors.push(...getRouteColor(point.time, track.sourceId).toArray());
+      colors.push(...getRouteColor(point.time, track.sourceId).toArray(), alpha[index]);
+      baseColors.push(1, 1, 1, alpha[index]);
     }
 
     const routeGeometry = new THREE.BufferGeometry();
     routeGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    routeGeometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    routeGeometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+    const baseGeometry = routeGeometry.clone();
+    baseGeometry.setAttribute("color", new THREE.Float32BufferAttribute(baseColors, 4));
 
     const fullRouteLine = new THREE.Line(
-      routeGeometry.clone(),
+      baseGeometry,
       new THREE.LineBasicMaterial({
         color: ROUTE_BASE_COLOR,
+        vertexColors: true,
         transparent: true,
         opacity: 0.1,
         depthTest: false,
@@ -587,7 +524,7 @@ function addRouteLines() {
       sourceId: track.sourceId,
     });
 
-    const curtainGeometry = createCurtainGeometry(track.points, track.sourceId);
+    const curtainGeometry = createCurtainGeometry(track.points, track.sourceId, alpha);
     const curtainDepth = new THREE.Mesh(
       curtainGeometry,
       new THREE.MeshBasicMaterial({
@@ -628,7 +565,7 @@ function addRouteLines() {
   }
 }
 
-function createCurtainGeometry(points, sourceId) {
+function createCurtainGeometry(points, sourceId, alpha) {
   const positions = [];
   const colors = [];
 
@@ -644,26 +581,26 @@ function createCurtainGeometry(points, sourceId) {
     const firstShadow = firstColor.clone().multiplyScalar(0.16);
     const secondShadow = secondColor.clone().multiplyScalar(0.16);
 
-    pushCurtainVertex(positions, colors, firstBase, firstShadow);
-    pushCurtainVertex(positions, colors, firstTop, firstColor);
-    pushCurtainVertex(positions, colors, secondTop, secondColor);
-    pushCurtainVertex(positions, colors, firstBase, firstShadow);
-    pushCurtainVertex(positions, colors, secondTop, secondColor);
-    pushCurtainVertex(positions, colors, secondBase, secondShadow);
+    pushCurtainVertex(positions, colors, firstBase, firstShadow, alpha[index]);
+    pushCurtainVertex(positions, colors, firstTop, firstColor, alpha[index]);
+    pushCurtainVertex(positions, colors, secondTop, secondColor, alpha[index + 1]);
+    pushCurtainVertex(positions, colors, firstBase, firstShadow, alpha[index]);
+    pushCurtainVertex(positions, colors, secondTop, secondColor, alpha[index + 1]);
+    pushCurtainVertex(positions, colors, secondBase, secondShadow, alpha[index + 1]);
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
   for (let index = 0; index < points.length - 1; index += 1) {
     geometry.addGroup(index * 6, 6, 0);
   }
   return geometry;
 }
 
-function pushCurtainVertex(positions, colors, point, color) {
+function pushCurtainVertex(positions, colors, point, color, alpha) {
   positions.push(point.x, point.y, point.z);
-  colors.push(color.r, color.g, color.b);
+  colors.push(color.r, color.g, color.b, alpha);
 }
 
 function getRouteColor(time, sourceId) {
@@ -773,7 +710,6 @@ function setCurtainColor(attribute, index, color) {
 }
 
 function addTimeAxis() {
-  const firstAxisChild = gpxGroup.children.length;
   activeTimeSpacePeriodIndex = -2;
   timeAxisLevels = [];
   const routeBounds = new THREE.Box3();
@@ -790,9 +726,9 @@ function addTimeAxis() {
   const minZ = routeBounds.min.z - padding;
   const maxZ = routeBounds.max.z + padding;
   const frameMaterial = new THREE.LineBasicMaterial({
-    color: 0xffffff,
+    color: MAP_BLUE_COLOR,
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.32,
     depthWrite: false,
   });
   const corners = [
@@ -839,7 +775,6 @@ function addTimeAxis() {
   const title = makeAxisLabel("TIME (Z) · JST", true);
   title.position.set(minX, TIME_BASE_Y + TIME_AXIS_HEIGHT + 12, minZ);
   gpxGroup.add(title);
-  timeAxisObjects = gpxGroup.children.slice(firstAxisChild);
 }
 
 function focusCameraOnRoute() {
@@ -898,35 +833,17 @@ function createMemoMarker(memo, offsetSlot) {
   const group = new THREE.Group();
   group.position.copy(frame.position).add(offset);
   group.position.y = timeToHeight(memo.time);
-  const mapAnchor = new THREE.Vector3(
-    -offset.x,
-    TIME_BASE_Y - group.position.y,
-    -offset.z,
-  );
-
-  const leader = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints([mapAnchor, new THREE.Vector3()]),
-    new THREE.LineBasicMaterial({
-      color: categoryColor,
-      transparent: true,
-      opacity: 0.28,
-      depthTest: false,
-    }),
-  );
-  leader.renderOrder = 29;
-  leader.userData.routeSourceId = memo.sourceId;
 
   const stamp = makeGraffitiStamp(memo, visual);
   stamp.position.y = 2.2;
   stamp.userData.baseScale = stamp.scale.clone();
   const selectionHalo = makeSelectionHalo(categoryColor, stamp);
   group.userData.stamp = stamp;
-  group.userData.leader = leader;
   group.userData.selectionHalo = selectionHalo;
   group.userData.visual = visual;
   stamp.userData.memo = memo;
 
-  group.add(leader, selectionHalo, stamp);
+  group.add(selectionHalo, stamp);
   return group;
 }
 
@@ -1095,8 +1012,6 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
   const currentTime = timelineStart + endSeconds * 1000;
   const rangeStartTime = timelineStart + timelineRange.getStartSeconds() * 1000;
   syncActiveTimeSpacePeriod(endSeconds);
-  timelineInstruments.updateTime(currentTime);
-  timeSlider.value = String(endSeconds);
   timeReadout.textContent = timelineRange.isActive()
     ? `${formatTime(rangeStartTime).slice(0, 5)}—${formatTime(currentTime).slice(0, 5)}`
     : formatTime(currentTime);
@@ -1110,19 +1025,17 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
 
   for (const { fullRouteLine, line, head, points, sourceId } of elapsedRouteLines) {
     const sourceVisible = sourceIsVisible(sourceId);
-    const routeStart = timelineRange.isActive()
-      ? Math.max(0, countPointsUntil(points, rangeStartTime) - 1)
-      : 0;
+    const routeStart = countPointsUntil(points, rangeStartTime, false);
     const routeCount = countPointsUntil(points, currentTime);
     const routeIsActive = currentTime >= points[0].time
       && currentTime <= points[points.length - 1].time;
     const visibleRouteCount = Math.max(0, routeCount - routeStart);
     const routeHasStarted = visibleRouteCount > 1;
-    fullRouteLine.visible = !lapMode && markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
+    fullRouteLine.visible = !lapMode && sourceVisible && routeHasStarted;
     fullRouteLine.geometry.setDrawRange(routeStart, visibleRouteCount);
-    line.visible = !lapMode && markerVisualMode === "attribute" && sourceVisible && routeHasStarted;
+    line.visible = !lapMode && sourceVisible && routeHasStarted;
     line.geometry.setDrawRange(routeStart, visibleRouteCount);
-    head.visible = !lapMode && markerVisualMode === "attribute" && sourceVisible && routeIsActive;
+    head.visible = !lapMode && sourceVisible && routeIsActive && visibleRouteCount > 0;
     head.userData.connector.visible = !lapMode;
     if (head.visible) {
       const headTime = Math.min(currentTime, points[points.length - 1].time);
@@ -1138,12 +1051,10 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
     }
   }
   for (const { curtain, curtainDepth, points, sourceId } of elapsedCurtains) {
-    const curtainStart = timelineRange.isActive()
-      ? Math.max(0, countPointsUntil(points, rangeStartTime) - 1)
-      : 0;
+    const curtainStart = countPointsUntil(points, rangeStartTime, false);
     const routeCount = countPointsUntil(points, currentTime);
     const curtainSegmentCount = Math.max(0, routeCount - 1 - curtainStart);
-    curtain.visible = !lapMode && markerVisualMode === "attribute" && sourceIsVisible(sourceId) && curtainSegmentCount > 0;
+    curtain.visible = !lapMode && sourceIsVisible(sourceId) && curtainSegmentCount > 0;
     curtain.geometry.setDrawRange(curtainStart * 6, curtainSegmentCount * 6);
     curtainDepth.visible = curtain.visible;
   }
@@ -1171,19 +1082,9 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
   {
     for (const memo of memoPoints) {
       if (!memo.marker) continue;
-      if (markerVisualMode !== "attribute") {
-        const selected = memo === activeMemo && visibleMemoSet.has(memo);
-        memo.marker.visible = selected;
-        memo.marker.userData.stamp.visible = selected;
-        memo.marker.userData.selectionHalo.visible = selected;
-        memo.marker.userData.leader.visible = false;
-        if (selected) syncMemoMarkerOpacity(memo, false);
-        continue;
-      }
       const matches = visibleMemoSet.has(memo);
       const isInTimeRange = memo.time >= rangeStartTime && memo.time <= currentTime;
       memo.marker.visible = sourceIsVisible(memo.sourceId);
-      memo.marker.userData.leader.visible = isInTimeRange;
       const isHovered = memo === hoveredMemo;
       const isEmphasized = memo === activeMemo || isHovered;
       memo.marker.userData.stamp.visible = matches && (isInTimeRange || isHovered);
@@ -1202,7 +1103,7 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
     categories: CATEGORY_STYLES,
     getVisual: getCurrentObservationVisual,
     visualMode: markerVisualMode,
-    visualKey: `${markerVisualMode}:${legendFilter?.state.impressionPerspective}`,
+    visualKey: markerVisualMode,
     formatTime,
     onSelect: selectMemo,
     onHover: setHoveredMemo,
@@ -1210,14 +1111,7 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
     language: currentLanguage,
     translateText: translateDataText,
   });
-  activityFlow?.update({
-    mode: lapMode ? null : markerVisualMode,
-    currentTime,
-    rangeStart: rangeStartTime,
-    matches: memoFilterCache.has,
-    isTrackVisible: (track) => sourceIsVisible(track.sourceId),
-  });
-  impressionVolume?.update({ mode: lapMode ? null : markerVisualMode, currentTime, rangeStart: rangeStartTime, matches: memoFilterCache.has });
+
 }
 
 function syncActiveTimeSpacePeriod(seconds) {
@@ -1235,7 +1129,8 @@ function syncActiveTimeSpacePeriod(seconds) {
   for (const level of timeAxisLevels) {
     const highlighted = periodIndex >= 0
       && (level.hour === periodStart || level.hour === periodEnd);
-    level.frame.material.opacity = highlighted ? 0.78 : 0.22;
+    level.frame.material.color.setHex(highlighted ? 0x7dd3fc : MAP_BLUE_COLOR);
+    level.frame.material.opacity = highlighted ? 0.78 : 0.32;
     level.label.userData.setEmphasized?.(highlighted);
     level.label.scale.copy(level.label.userData.baseScale).multiplyScalar(
       highlighted ? 1.18 : 1,
@@ -1308,10 +1203,20 @@ function renderTimelineMarkers() {
 }
 
 function getCurrentObservationVisual(memo) {
-  const visual = getObservationVisual(memo, markerVisualMode);
-  return markerVisualMode === "impression" && memo.isPeople
-    ? { ...visual, ...getPerspectiveImpressionType(memo, legendFilter?.state.impressionPerspective) }
-    : visual;
+  const visual = getObservationVisual(memo, "attribute");
+  if (!memo.isPeople) return visual;
+  if (markerVisualMode === "activity") {
+    const tags = cubeActivityTags(memo);
+    const tag = tags.find(({ id }) => legendFilter?.state.activityTypes.has(id)) ?? tags[0];
+    return { ...visual, color: tag.color };
+  }
+  if (markerVisualMode === "impression") {
+    const tags = cubeEmotionTags(memo);
+    const selected = legendFilter?.state.emotionTags;
+    const tag = tags.find(({ id, group }) => selected?.has(id) || selected?.has(group)) ?? tags[0];
+    return { ...visual, color: tag?.color ?? "#aab8c2" };
+  }
+  return visual;
 }
 
 function memoMatchesFilters(memo) {
@@ -1327,7 +1232,7 @@ function applyFilters() {
   legendFilter?.updateCount(memoPoints);
   updateCurtainFilterStyles();
   renderTimelineMarkers();
-  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
+  updateTimeline(timelineRange.getEndSeconds(), { refreshOnly: true });
 }
 
 function refreshObservationVisuals() {
@@ -1336,7 +1241,6 @@ function refreshObservationVisuals() {
     const visual = getCurrentObservationVisual(memo);
     memo.marker.userData.visual = visual;
     memo.marker.userData.stamp?.userData.setVisual?.(visual);
-    memo.marker.userData.leader?.material.color.set(visual.color);
     memo.marker.userData.selectionHalo?.material.color.set(visual.color);
   }
 
@@ -1350,7 +1254,7 @@ function refreshObservationVisuals() {
   }
   updateCurtainFilterStyles();
   renderTimelineMarkers();
-  updateTimeline(Number(timeSlider.value));
+  updateTimeline(timelineRange.getEndSeconds());
 }
 
 function selectMemo(memo) {
@@ -1361,7 +1265,7 @@ function selectMemo(memo) {
 
   hoverSuppressedMemo = null;
   activeMemo = memo;
-  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
+  updateTimeline(timelineRange.getEndSeconds(), { refreshOnly: true });
   revealSelectedMemoCard();
 }
 
@@ -1378,13 +1282,13 @@ function deselectMemo(memo) {
   activeMemo = null;
   hoveredMemo = null;
   hoverSuppressedMemo = memo;
-  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
+  updateTimeline(timelineRange.getEndSeconds(), { refreshOnly: true });
 }
 
 function setHoveredMemo(memo) {
   if (hoveredMemo === memo || (memo && hoverSuppressedMemo === memo)) return;
   hoveredMemo = memo;
-  updateTimeline(Number(timeSlider.value), { refreshOnly: true });
+  updateTimeline(timelineRange.getEndSeconds(), { refreshOnly: true });
 }
 
 function clearHoverSuppression(memo) {
@@ -1393,7 +1297,6 @@ function clearHoverSuppression(memo) {
 }
 
 function focusCameraOnMemo(memo) {
-  if (markerVisualMode !== "attribute") return;
   if (!memo.marker || !cameraState) return;
 
   cameraMode = "free";
@@ -1442,7 +1345,6 @@ function startPlayback({ preserveView = false } = {}) {
 function stopPlayback({ ended = false } = {}) {
   isPlaying = false;
   playbackEnded = ended;
-  timelineRange.endPlayback({ preserveReplay: ended });
   syncPlaybackButton();
 }
 
@@ -1489,12 +1391,13 @@ function setPlaybackRate(nextRate) {
   speedDial.update(rate);
 }
 
-function countPointsUntil(points, time) {
+function countPointsUntil(points, time, inclusive = true) {
   let low = 0;
   let high = points.length;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    if (points[mid].time <= time) low = mid + 1;
+    const pointTime = points[mid].time;
+    if (pointTime < time || (inclusive && pointTime === time)) low = mid + 1;
     else high = mid;
   }
   return low;
@@ -1576,7 +1479,7 @@ function updateFollowCamera(deltaSeconds) {
   if (cameraMode === "free" || viewMode !== "3d" || !trackPoints.length) return;
 
   const config = CAMERA_MODES[cameraMode];
-  const currentTime = timelineStart + Number(timeSlider.value) * 1000;
+  const currentTime = timelineStart + timelineRange.getEndSeconds() * 1000;
   const frame = getRouteFrameAtTime(currentTime);
   const routePosition = frame.position.clone();
   routePosition.y = TIME_BASE_Y;
@@ -1662,15 +1565,12 @@ function animate() {
       ? 0.9 + pulseWave * 0.08
       : 0.58 + pulseWave * 0.12;
   }
-  timelineInstruments.updateCompass(activeCamera);
   if (lapMode) lapLayer?.animate(frameMs);
   if (activeMemo && !lapMode) {
     coordinateConnector.update(activeMemo, activeCamera);
   } else {
     coordinateConnector.hide();
   }
-  activityFlow?.animate(frameMs);
-  impressionVolume?.animate(frameMs);
   renderer.render(scene, activeCamera);
   requestAnimationFrame(animate);
 }

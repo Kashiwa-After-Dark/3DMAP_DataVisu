@@ -231,7 +231,7 @@
   pointer-events: none;
 }
 .people-period-control[hidden] { display: none; }
-.model-only:not(.is-slide-guide):has(.people-period-control.is-minimized) {
+.model-only:not(.is-slide-guide, [data-map-view="sankey"]):has(.people-period-control.is-minimized) {
   --timeline-width: 146px;
   --timeline-clearance: calc(65px + var(--footer-space));
 }
