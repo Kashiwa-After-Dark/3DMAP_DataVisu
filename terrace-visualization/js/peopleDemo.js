@@ -208,10 +208,10 @@ export function createPeopleDemo({ view, model, factory = createFigureFactory(()
       }
       const count = new Set(actors.map((actor) => actor.code)).size;
       status.textContent = actors.length ? `${count}エリア · ${actors.length}代表動作` : "表示できる行動記録なし";
-      status.title = actors.map((actor) => `${actor.code} ${places.get(actor.code)?.label || ""}: ${actor.label}（観察${actor.count}件）${actor.illustration ? ` / 絵: ${PEOPLE_ILLUSTRATIONS[actor.illustration].label}` : ""}`).join("\n");
-      flowStatus.textContent = flows.length ? `TR-02 · 駅へ${flows.find((f) => f.direction === "to_station")?.count || 0}件 / 駅から${flows.find((f) => f.direction === "from_station")?.count || 0}件` : "TR-02 · 方向が分かる移動記録なし";
+      status.title = actors.map((actor) => `${actor.code.replace(/^TR-/u, "WD-")} ${places.get(actor.code)?.label || ""}: ${actor.label}（観察${actor.count}件）${actor.illustration ? ` / 絵: ${PEOPLE_ILLUSTRATIONS[actor.illustration].label}` : ""}`).join("\n");
+      flowStatus.textContent = flows.length ? `WD-02 · 駅へ${flows.find((f) => f.direction === "to_station")?.count || 0}件 / 駅から${flows.find((f) => f.direction === "from_station")?.count || 0}件` : "WD-02 · 方向が分かる移動記録なし";
       if (flows.length && !actors.some((actor) => actor.motion === "walk")) flowStatus.textContent += "（安全な表示経路なし）";
-      flowStatus.title = "選択中のデッキ観察記録の保存済み方向を、TR-02の道で模式表示。元の場所コードは変更していません。";
+      flowStatus.title = "選択中のデッキ観察記録の保存済み方向を、WD-02の道で模式表示。元の場所コードは変更していません。";
       transitionStart = fade ? performance.now() : null;
       view.invalidate();
       return flows;

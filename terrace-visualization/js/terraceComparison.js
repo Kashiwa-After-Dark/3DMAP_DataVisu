@@ -1,6 +1,6 @@
 /** ファイル概要: 2D地図の比較操作と、サンキー図への記録の受け渡しを行う。 */
 import { createIcons, Crosshair, X } from "https://cdn.jsdelivr.net/npm/lucide@0.468.0/+esm";
-import { activityText, placeText, ui } from "./terraceLanguage.js?v=20261202-language1";
+import { activityText, placeText, ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 import { compareTerracePlaces, COMPARISON_EXAMPLES, COMPARISON_PERIODS, OTHER_PLACES } from "./terraceComparisonModel.js?v=20261202-compare1";
 
 const element = (name, text) => {

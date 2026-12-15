@@ -2,7 +2,7 @@
 import { Vector3 } from "three";
 import { createIcons, X } from "https://cdn.jsdelivr.net/npm/lucide@0.468.0/+esm";
 import { selectRingObservations } from "./ringInspectionModel.js";
-import { activityText, isEnglish, placeText, recordText, ui } from "./terraceLanguage.js?v=20261202-language1";
+import { activityText, isEnglish, placeText, recordText, ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 import { COMPARISON_PERIODS } from "./terraceComparisonModel.js?v=20261202-compare1";
 import { compactPersonLabel, placeCodeForHit, splitPlaceRecords } from "./placeInsightModel.js?v=20261207-2d-period";
 import { createPlaceInsights } from "./placeInsights.js?v=20261208-deck-layout";

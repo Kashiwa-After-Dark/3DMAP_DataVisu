@@ -1,7 +1,7 @@
 /** ファイル概要: 保存済みタグでサンキー図を描き、選択時に構成比を表示する。 */
 import { buildTerraceSankey, observationFields, sankeyTrackObservations, summarizeSankeySelection,
   SANKEY_STAGES } from "./terraceSankeyModel.js?v=20261207-activity-palette";
-import { activityText, isEnglish, sankeyNodeText, ui } from "./terraceLanguage.js?v=20261202-language1";
+import { activityText, isEnglish, sankeyNodeText, ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 import { comparisonTrackMatches, impressionPerspective } from "./terraceComparisonModel.js?v=20261202-compare1";
 
 const ALL_TIME_HOVER_MS = 1000;

@@ -166,7 +166,7 @@ function buildScopePanel() {
     (expanded ? close : open).focus({ preventScroll: true });
     if (expanded && !mapReady) {
       classification.textContent = ui("場所の地図を読み込み中…", "Loading the place map…");
-      mapReady = import("./scopeMap.js?v=20261207-place-mesh").then(({ buildScopeMap }) => buildScopeMap(classification, ui))
+      mapReady = import("./scopeMap.js?v=20261215-wd-place-codes").then(({ buildScopeMap }) => buildScopeMap(classification, ui))
         .catch(() => {
           classification.textContent = ui("地図を読み込めませんでした。閉じて、分類を開き直してください。", "Could not load the map. Close and reopen classifications to try again.");
           mapReady = undefined;

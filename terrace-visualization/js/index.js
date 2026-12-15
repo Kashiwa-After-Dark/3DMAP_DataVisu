@@ -4,10 +4,10 @@
 import { createTerraceView } from "./mapView.js?v=20261116-monitor1";
 import { loadTerraceModel } from "./model.js?v=20261117-station1";
 import { createStationMonitor } from "./stationMonitor.js?v=20261117-station1";
-import { createPeopleDemo } from "./peopleDemo.js?v=20261113-art1";
+import { createPeopleDemo } from "./peopleDemo.js?v=20261215-wd-place-codes";
 import { bindToolbar, syncViewButtons } from "./toolbar.js?v=20261116-monitor1";
-import { loadTerraceObservations } from "./observationData.js?v=20261113-people2";
-import { createObservationPanel } from "./observationPanel.js?v=20261111-model1";
+import { loadTerraceObservations } from "./observationData.js?v=20261215-wd-place-codes";
+import { createObservationPanel } from "./observationPanel.js?v=20261215-wd-place-codes";
 import { createObservationMarkers } from "./observationMarkers.js?v=20261109-place1";
 import { createStationContext } from "./stationContext.js?v=20261117-station1";
 import { PUBLIC_SURVEY_DATE } from "../../backend/surveyConfig.js?v=20261025-01";

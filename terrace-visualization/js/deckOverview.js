@@ -5,7 +5,7 @@ import { COMPARISON_PERIODS } from "./terraceComparisonModel.js?v=20261202-compa
 import { createPlaceStackCharts, placeActivityEntries, placeAgeLabel } from "./placeInsights.js?v=20261208-deck-layout";
 import { summarizeDeckTimelineAttributes, summarizePlacePeriods } from "./placeInsightModel.js?v=20261208-deck-layout";
 import { renderColorKey } from "./terraceFooter.js?v=20261206-sankey-footer-controls";
-import { ui } from "./terraceLanguage.js?v=20261202-language1";
+import { ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 
 const genderCategories = [
   ["female", "女性", "Female", "#ffc27a"],

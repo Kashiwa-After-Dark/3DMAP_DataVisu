@@ -1,5 +1,5 @@
 /** ファイル概要: 3D・2D・サンキー図をまたいで場所と行動の比較を案内する。 */
-import { isEnglish, placeText, ui } from "./terraceLanguage.js?v=20261202-language1";
+import { isEnglish, placeText, ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 import { createGuideSpotlight } from "./terraceGuideSpotlight.js?v=20261203-guide-light1";
 const STEP_MS = 18_000;
 const PERIOD_LABELS = ["18–20", "20–22", "22–24"];

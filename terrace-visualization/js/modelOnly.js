@@ -2,20 +2,20 @@
 import { createTerraceView } from "./mapView.js?v=20261206-slide-overlay";
 import { loadTerraceModel } from "./model.js?v=20261202-clear-route1";
 import { bindModelViewSwitch } from "./modelViewSwitch.js?v=20261126-guide1";
-import { createPeopleDemo } from "./peopleDemo.js?v=20261129-prewarm1";
+import { createPeopleDemo } from "./peopleDemo.js?v=20261215-wd-place-codes";
 import { createFigureFactory } from "./peopleFigure.js?v=20261129-prewarm1";
 import { createDeckRouteLayer } from "./deckRouteLayer.js?v=20261206-shared-dots";
 import { bindPeoplePeriodControls } from "./peoplePeriodControls.js?v=20261208-deck-intervals";
 import { createImpressionCloud, prewarmImpressionFont } from "./impressionCloud.js?v=20261206-layer-fade";
 import { createTerracePlacePins } from "./terracePlacePins.js?v=20261206-layer-fade";
-import { loadTerraceObservations } from "./observationData.js?v=20261203-place-comparison1";
+import { loadTerraceObservations } from "./observationData.js?v=20261215-wd-place-codes";
 import { buildPlaceCatalog } from "./placeSummaryModel.js";
 import { createTerraceSankey } from "./terraceSankey.js?v=20261214-readable-chart";
 import { bindTerraceFooter } from "./terraceFooter.js?v=20261206-sankey-footer-controls";
 import { readDeckView, deckViewParams } from "./deckViewState.js?v=20261207-2d-period";
 import { bindSlideOverlay } from "./slideOverlay.js";
 import { createLoadingProgress } from "./loadingProgress.js?v=20261128-load-progress1";
-import { bindTerraceLanguage, ui } from "./terraceLanguage.js?v=20261202-language1";
+import { bindTerraceLanguage, ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 
 const loading = document.querySelector("#load-state");
 const message = document.querySelector("#load-message");

@@ -82,3 +82,12 @@ test("published placeCodes arrays are authoritative and multi-code observations 
   assert.equal(data.records[0].placeMeanings.length, 1);
   assert.deepEqual(getPlaceCodes({ placeCodes: ["ＴＲ－０４", "TR-04", null] }), ["TR-04"]);
 });
+
+test("published WD codes still join the legacy GLB regions and show the deck meaning", () => {
+  const renamed = { ...record, place: "テラス", placeCodes: ["WD-00", "TR-00", "WD-06"],
+    placeMeanings: [{ code: "WD-00", meaning: "デッキ" }, { code: "TR-06", meaning: "テラスV字" }] };
+  const { records } = selectTerraceObservations([renamed], date);
+  assert.deepEqual(records[0].placeCodes, ["TR-00", "TR-06"]);
+  assert.deepEqual(records[0].placeMeanings, [{ code: "TR-00", meaning: "デッキ" }, { code: "TR-06", meaning: "デッキV字" }]);
+  assert.equal(records[0].place, "テラス");
+});

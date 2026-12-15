@@ -1,5 +1,5 @@
 /** ファイル概要: 場所詳細でデッキ全体との比較と時間帯別の積み上げを表示する。 */
-import { activityText, ui } from "./terraceLanguage.js?v=20261202-language1";
+import { activityText, ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 import { COMPARISON_PERIODS } from "./terraceComparisonModel.js?v=20261202-compare1";
 import { AGE_STYLES } from "../../backend/visualEncoding.js";
 import { terraceActivityColor } from "./terraceActivityPalette.js";
