@@ -1,6 +1,7 @@
 /**
  * ファイル概要: 公開APIのルートと観察データを各画面で扱える形へ変換する。
  */
+import { observationFilterFields, observationSearchText } from "./apiObservationFilters.js";
 import { getMemoProfile } from "./profiles.js?v=20261024-02";
 import { fetchPublicRouteHistory, mapPublicTracks, publicSourceLookup } from "./publicRouteApi.js?v=20261029-db1";
 import { resolveSurveySources } from "./surveyConfig.js?v=20261025-01";
@@ -22,7 +23,7 @@ export async function loadRouteDataset(sources) {
       const hasLocation = lat !== null && lon !== null && Number.isFinite(lat) && Number.isFinite(lon);
       const rawName = record.name?.trim() ?? "";
       const rawDesc = record.desc?.trim() ?? "";
-      return [{
+      const memo = {
         id: record.observationId, routeId: record.routeId,
         lat: hasLocation ? lat : null, lon: hasLocation ? lon : null, time, hasLocation,
         recordType: record.recordType || 'people',
@@ -32,8 +33,7 @@ export async function loadRouteDataset(sources) {
           record.memo ? `メモ: ${record.memo}` : ''].filter(Boolean).join(' / '),
         subject: record.subject || '', place: record.place || '',
         activity: record.activity || '', impression: record.impression || '',
-        emotionAnalysis: record.emotionAnalysis || null,
-        observedEmotionAnalysis: record.observedEmotionAnalysis || null,
+        ...observationFilterFields(record),
         translations: record.translations || {}, translationStatus: record.translationStatus || 'missing',
         original: record.original || null,
         other: record.other || '', recordMemo: record.memo || '',
@@ -44,7 +44,9 @@ export async function loadRouteDataset(sources) {
         recordSourceId: record.sourceId,
         ...memoProfile(record, `${rawName} ${rawDesc}`),
         marker: null,
-      }];
+      };
+      memo.searchText = observationSearchText(memo);
+      return [memo];
     }).sort((a, b) => a.time - b.time);
     return { tracks, memos, sources, counts: data.counts, errors: [], source: "api", unmatchedSourceFilenames };
   } catch (error) {

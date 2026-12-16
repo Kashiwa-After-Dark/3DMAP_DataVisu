@@ -17,7 +17,8 @@ import {
   TIME_START_HOUR,
 } from "./settings.js?v=20261028-02";
 import { PUBLIC_SURVEY_DATE, ROUTE_SOURCES } from "../../../backend/surveyConfig.js?v=20261025-01";
-import { createLegendFilter } from "../filters/filter-panel.js?v=reset-icon1";
+import { activityLegend, observationActivities } from "../../../backend/apiObservationFilters.js";
+import { createLegendFilter } from "../filters/filter-panel.js?v=20261215-combined-feeling";
 import { createTimelineInstruments, createSpeedDial } from "../timeline/instruments.js?v=speed-dial1";
 import { create2DMapController } from "./map-2d.js?v=20260809-31";
 import { createMemoTopDownView } from "../data-display/memo-top-down-view.js?v=20261117-orbit2";
@@ -28,23 +29,23 @@ import { createTimelineRange } from "../timeline/timeline-range.js?v=range-hold4
 import { createRouteSelection } from "../data-display/route-selection.js?v=20260801-04";
 import { createPanelStorage } from "../header-footer/panel-storage.js?v=20261123-card-deck-reset1";
 import { createTaskbarVisibility } from "../header-footer/taskbar-visibility.js?v=20260801-02";
-import { createHintMode } from "../hint-mode/hint-mode.js?v=timeline-tab1";
+import { createHintMode } from "../hint-mode/hint-mode.js?v=20261215-combined-feeling";
 import { createToolbarMenus } from "../header-footer/toolbar-menus.js?v=20261124-language1";
-import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=gen-color1";
-import { createImpressionVolume } from "../impression-visualization/impression-volume.js?v=20261029-perf1";
-import { getPerspectiveImpressionType } from "../impression-visualization/emotion-perspective.js?v=20261029-db1";
+import { createMarkerDisplayMode } from "../filters/filter-display-mode.js?v=20261215-combined-feeling";
+import { createImpressionVolume } from "../impression-visualization/impression-volume.js?v=20261215-combined-feeling";
+import { getImpressionType } from "../../../backend/impressionClassifier.js?v=20261215-saved-filters";
 import { createActivityFlow } from "../movement-visualization/activity-flow.js?v=20261109-dots1";
 import { createStationFlowView } from "../movement-visualization/station-flow-view.js?v=20261101-stack1";
 import { createViewToggle } from "./view-mode.js";
 import { formatTime } from "../shared/formatters.js";
-import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261029-db1";
+import { getTimeRange, loadRouteDataset } from "../../../backend/routeData.js?v=20261215-saved-filters";
 import { fetchPublicRouteHistory } from "../../../backend/publicRouteApi.js?v=20261029-db1";
 import { createLapObservationLayer, nextLapPlaybackStep, recordedPeopleCount } from "../lap-observation-layer.js?v=lap-count-width1";
 import { createMapDisplay } from "./map-display.js?v=20261029-perf1";
 import { makeAxisLabel, makeGraffitiStamp } from "../data-display/markers.js?v=20261029-perf1";
 import { renderMemoPanel, scrollMemoItemVertically } from "../data-display/memo-panel.js?v=filter-deck1";
-import { createLanguageMode, translateDataText } from "../language-mode/language-mode.js?v=20261101-02";
-import { getObservationVisual } from "../../../backend/visualEncoding.js?v=20261029-db2";
+import { createLanguageMode, translateDataText } from "../language-mode/language-mode.js?v=20261215-combined-feeling";
+import { getObservationVisual } from "../../../backend/visualEncoding.js?v=20261215-combined-feeling";
 import { createMemoFilterCache } from "../data-display/memo-filter-cache.js?v=20261029-perf1";
 import { createPlaybackCadence } from "../timeline/playback-cadence.js?v=20261029-perf1";
 import { getMapPixelRatio } from "./render-quality.js?v=20261029-perf1";
@@ -484,17 +485,21 @@ async function loadGpx() {
     startTime: timelineStart, endTime: timelineEnd, heightForTime: timeToHeight,
   });
   impressionVolume.setLanguage(currentLanguage);
+  const activityEntries = activityLegend(memoPoints);
   legendFilter = createLegendFilter({
+    activityEntries,
     root: legendFilterRoot,
     categories: CATEGORY_STYLES,
     sources: GPX_FILES,
     onChange: applyFilters,
     onSourcesReset: () => {
       markerDisplayModeController?.resetFilters({ notify: false });
+      if (markerVisualMode === "activity") refreshObservationVisuals();
       setHighlightedTimeSegments([0, 1, 2]);
     },
   });
   markerDisplayModeController = createMarkerDisplayMode({
+    activityEntries,
     root: legendFilter.displayModeRoot,
     tabs: legendFilter.displayModeTabs,
     flowLegend: activityFlow.legend,
@@ -512,9 +517,9 @@ async function loadGpx() {
       resize();
       refreshObservationVisuals();
     },
-    onPerspectiveChange: (perspective) => impressionVolume.setPerspective(perspective),
-    onFilterChange: (mode, selectedIds, perspective) => {
-      legendFilter?.setVisualCategories(mode, selectedIds, perspective);
+    onFilterChange: (mode, selectedIds) => {
+      legendFilter?.setVisualCategories(mode, selectedIds);
+      if (mode === markerVisualMode) refreshObservationVisuals();
     },
   });
   applyFilters();
@@ -1202,7 +1207,7 @@ function updateTimeline(seconds, { playback = false, refreshOnly = false } = {})
     categories: CATEGORY_STYLES,
     getVisual: getCurrentObservationVisual,
     visualMode: markerVisualMode,
-    visualKey: `${markerVisualMode}:${legendFilter?.state.impressionPerspective}`,
+    visualKey: markerVisualMode,
     formatTime,
     onSelect: selectMemo,
     onHover: setHoveredMemo,
@@ -1308,10 +1313,17 @@ function renderTimelineMarkers() {
 }
 
 function getCurrentObservationVisual(memo) {
-  const visual = getObservationVisual(memo, markerVisualMode);
-  return markerVisualMode === "impression" && memo.isPeople
-    ? { ...visual, ...getPerspectiveImpressionType(memo, legendFilter?.state.impressionPerspective) }
-    : visual;
+  const visual = getObservationVisual(memo);
+  if (!memo.isPeople) return visual;
+  if (markerVisualMode === "impression") {
+    return { ...visual, ...getImpressionType(memo) };
+  }
+  if (markerVisualMode === "activity") {
+    const tags = observationActivities(memo);
+    const visibleTag = tags.find(({ id }) => legendFilter?.state.activityTypes.has(id));
+    return { ...visual, ...(visibleTag ?? tags[0]) };
+  }
+  return visual;
 }
 
 function memoMatchesFilters(memo) {

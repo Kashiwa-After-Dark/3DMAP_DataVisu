@@ -23,7 +23,7 @@ const marks = [];
 const enabled = new Set();
 const emotions = {
   positive: { label: "ポジティブ", color: "#19845e" },
-  neutral: { label: "中立・感情なし", color: "#326eb9" },
+  neutral: { label: "アンビバレント・中立", color: "#326eb9" },
   negative: { label: "ネガティブ", color: "#bd4465" },
   unknown: { label: "未分類・要確認", color: "#748190" },
 };
@@ -36,7 +36,7 @@ element("date").textContent = PUBLIC_SURVEY_DATE + " / 柏駅周辺";
 
 function classification(memo) {
   if (mode.value === "emotion") {
-    const id = storedEmotionId(memo, "observer") || "unknown";
+    const id = storedEmotionId(memo) || "unknown";
     return { id, ...emotions[id] };
   }
   if (memo.recordType === "objects") return { id: "objects", label: "物の観察", color: "#567b8c" };

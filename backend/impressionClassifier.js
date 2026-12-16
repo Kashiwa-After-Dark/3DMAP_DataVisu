@@ -1,10 +1,10 @@
 /**
  * ファイル概要: 保存済み判定または観察文から印象分類を判定する。
  */
-import {storedEmotionId} from './storedEmotion.js?v=20261029-db1';
+import {storedEmotionId} from './storedEmotion.js?v=20261215-saved-filters';
 export const IMPRESSION_TYPES = Object.freeze([
   { id: "positive", label: "肯定的", code: "POS", color: "#ffb000" },
-  { id: "neutral", label: "中立・落ち着き", code: "NEU", color: "#f4f7fa" },
+  { id: "neutral", label: "アンビバレント・中立", code: "NEU", color: "#f4f7fa" },
   { id: "negative", label: "否定的・懸念", code: "NEG", color: "#4ea5ff" },
   { id: "unknown", label: "判定保留", code: "UN", color: "#aab8c2" },
 ]);

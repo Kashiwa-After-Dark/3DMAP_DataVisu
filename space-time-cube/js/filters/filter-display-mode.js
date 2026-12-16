@@ -1,14 +1,11 @@
 /**
  * ファイル概要: 観察点を属性、感情、行動のどの色分けで表示するか切り替える。
  */
-import { ACTIVITY_TYPES } from "../../../backend/activityClassifier.js?v=20261028-02";
-import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=20261029-db1";
+import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=20261215-saved-filters";
 import { AGE_STYLES, VISUAL_MODES } from "../../../backend/visualEncoding.js?v=20261029-db2";
-import { EMOTION_PERSPECTIVES } from "../impression-visualization/emotion-perspective.js?v=20261029-db1";
 
 const LEGENDS = {
   attribute: Object.entries(AGE_STYLES).map(([id, style]) => ({ id, ...style })),
-  activity: ACTIVITY_TYPES,
   impression: IMPRESSION_TYPES,
 };
 
@@ -21,14 +18,12 @@ const SHAPE_LEGEND = [
   { symbol: "⬡", label: "物" },
 ];
 
-export function createMarkerDisplayMode({ root, tabs = [], onChange, onFilterChange, onPerspectiveChange, flowLegend, impressionLegend }) {
+export function createMarkerDisplayMode({ root, tabs = [], activityEntries, onChange, onFilterChange, flowLegend, impressionLegend }) {
+  const getLegendEntries = (mode) => mode === "activity" ? activityEntries : LEGENDS[mode] ?? [];
   let activeMode = "attribute";
-  let perspective = "observer";
-  const impressionSelections = new Map(EMOTION_PERSPECTIVES.map(({ id }) => [id, new Set(IMPRESSION_TYPES.map((type) => type.id))]));
   const selectedByMode = new Map(
     ["activity", "impression"].map((mode) => [mode, new Set(getLegendEntries(mode).map((entry) => entry.id))]),
   );
-  selectedByMode.set("impression", impressionSelections.get(perspective));
   const legend = document.createElement("div");
   legend.className = "marker-display-mode__legend";
   legend.setAttribute("aria-live", "polite");
@@ -41,24 +36,16 @@ export function createMarkerDisplayMode({ root, tabs = [], onChange, onFilterCha
   root?.replaceChildren(legend);
   const renderActiveLegend = () => renderLegend({
     root: legend,
+    entries: getLegendEntries(activeMode),
     mode: activeMode,
     flowLegend,
     impressionLegend,
-    perspective,
-    onPerspective: (next) => {
-      perspective = next;
-      selectedByMode.set("impression", impressionSelections.get(next));
-      onPerspectiveChange?.(next);
-      syncFilteredTabs(buttons, selectedByMode);
-      renderActiveLegend();
-      onFilterChange?.("impression", new Set(selectedByMode.get("impression")), perspective);
-    },
     selected: selectedByMode.get(activeMode),
     onToggle: (id) => {
       toggleSelection(selectedByMode.get(activeMode), getLegendEntries(activeMode), id);
-      syncFilteredTabs(buttons, selectedByMode);
+      syncFilteredTabs(buttons, selectedByMode, getLegendEntries);
       renderActiveLegend();
-      onFilterChange?.(activeMode, new Set(selectedByMode.get(activeMode)), perspective);
+      onFilterChange?.(activeMode, new Set(selectedByMode.get(activeMode)));
     },
   });
   renderActiveLegend();
@@ -75,27 +62,21 @@ export function createMarkerDisplayMode({ root, tabs = [], onChange, onFilterCha
   return {
     getMode: () => activeMode,
     resetFilters: ({ notify = true } = {}) => {
-      for (const selected of impressionSelections.values()) {
-        selected.clear();
-        for (const entry of IMPRESSION_TYPES) selected.add(entry.id);
-      }
       for (const mode of ["activity", "impression"]) {
         selectedByMode.set(mode, new Set(getLegendEntries(mode).map((entry) => entry.id)));
-        if (mode === "impression") selectedByMode.set(mode, impressionSelections.get(perspective));
-        if (notify) onFilterChange?.(mode, new Set(selectedByMode.get(mode)), perspective);
+        if (notify) onFilterChange?.(mode, new Set(selectedByMode.get(mode)));
       }
-      syncFilteredTabs(buttons, selectedByMode);
+      syncFilteredTabs(buttons, selectedByMode, getLegendEntries);
       renderActiveLegend();
     },
   };
 }
 
-function renderLegend({ root, mode, selected, onToggle, flowLegend, impressionLegend, perspective, onPerspective }) {
+function renderLegend({ root, entries, mode, selected, onToggle, flowLegend, impressionLegend }) {
   const title = document.createElement("b");
-  title.textContent = mode === "activity" ? "行動の色" : mode === "impression" ? EMOTION_PERSPECTIVES.find((entry) => entry.id === perspective).label : "GENの色";
+  title.textContent = mode === "activity" ? "行動の色" : mode === "impression" ? "感情の色" : "GENの色";
   const list = document.createElement("div");
   list.className = "marker-color-legend";
-  const entries = getLegendEntries(mode);
   list.append(...entries.map((entry) => {
     const filterable = mode === "activity" || mode === "impression";
     const item = document.createElement(filterable ? "button" : "span");
@@ -117,7 +98,7 @@ function renderLegend({ root, mode, selected, onToggle, flowLegend, impressionLe
   if (mode === "activity" || mode === "impression") {
     const hint = document.createElement("small");
     hint.className = "marker-display-mode__hint";
-    hint.textContent = "色を選択して絞り込み";
+    hint.textContent = mode === "activity" ? "保存済みの行動タグで絞り込み（複数タグに対応）" : "色を選択して絞り込み";
     list.append(hint);
   }
   const shapeTitle = document.createElement("b");
@@ -134,30 +115,9 @@ function renderLegend({ root, mode, selected, onToggle, flowLegend, impressionLe
     return item;
   }));
   root.replaceChildren(title, list);
-  if (mode === "impression") {
-    const switcher = document.createElement("div");
-    switcher.className = "emotion-perspective";
-    switcher.setAttribute("role", "radiogroup");
-    switcher.setAttribute("aria-label", "感情の視点");
-    for (const { id, label } of EMOTION_PERSPECTIVES) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      button.setAttribute("role", "radio");
-      button.setAttribute("aria-checked", String(perspective === id));
-      button.addEventListener("click", () => { if (perspective !== id) onPerspective(id); });
-      switcher.append(button);
-    }
-    root.prepend(switcher);
-  }
   if (mode === "attribute") root.append(shapeTitle, shapeList);
   if (mode === "activity" && flowLegend) root.append(flowLegend);
   if (mode === "impression" && impressionLegend) root.append(impressionLegend);
-}
-
-function getLegendEntries(mode) {
-  const entries = [...(LEGENDS[mode] || [])];
-  return entries;
 }
 
 function toggleSelection(selected, entries, id) {
@@ -175,7 +135,7 @@ function toggleSelection(selected, entries, id) {
   }
 }
 
-function syncFilteredTabs(tabs, selectedByMode) {
+function syncFilteredTabs(tabs, selectedByMode, getLegendEntries) {
   for (const tab of tabs) {
     const mode = tab.dataset.markerMode;
     if (!selectedByMode.has(mode)) continue;

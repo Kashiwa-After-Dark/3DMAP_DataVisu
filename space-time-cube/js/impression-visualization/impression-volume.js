@@ -3,11 +3,10 @@
  */
 import * as THREE from "three";
 import { ROUTE_COORDINATES } from "../movement-visualization/specified-activity-route.js?v=20261029-01";
-import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=20261029-db1";
+import { IMPRESSION_TYPES, getImpressionType } from "../../../backend/impressionClassifier.js?v=20261215-saved-filters";
 import { createImpressionVolumeModel, collectImpressionVolumes } from "./impression-volume-model.js?v=20261029-db2";
 import { createDensityDomain, buildImpressionDensity } from "./impression-density.js?v=20261029-db2";
 import { createImpressionFluid } from "./impression-fluid.js?v=20261029-perf1";
-import { getPerspectiveImpressionType } from "./emotion-perspective.js?v=20261029-db1";
 
 export function createImpressionVolume({ parent, memos, project, startTime, endTime, heightForTime }) {
   const locatedMemos = memos.map((memo) => ({ ...memo, original: memo, world: memo.hasLocation ? project(memo) : null }));
@@ -51,8 +50,6 @@ export function createImpressionVolume({ parent, memos, project, startTime, endT
   const note = document.createElement("small");
   legend.append(heading, meaning, summary, counts, note);
   let language = "ja";
-  let perspective = "observer";
-  const getType = (memo) => getPerspectiveImpressionType(memo, perspective);
   let lastCounts = new Map(IMPRESSION_TYPES.map(({ id }) => [id, 0]));
   let visiblePeriods = 0;
   let locatedCount = 0;
@@ -60,12 +57,12 @@ export function createImpressionVolume({ parent, memos, project, startTime, endT
   let legendKey = "";
 
   function renderLegend() {
-    const nextKey = `${language}:${perspective}:${visiblePeriods}:${locatedCount}:${unplacedCount}:${[...lastCounts.values()].join(",")}`;
+    const nextKey = `${language}:${visiblePeriods}:${locatedCount}:${unplacedCount}:${[...lastCounts.values()].join(",")}`;
     if (nextKey === legendKey) return;
     legendKey = nextKey;
     const english = language === "en";
-    const names = { positive: "Positive", neutral: "Neutral", negative: "Negative", unknown: "Unclassified" };
-    heading.textContent = english ? (perspective === "subject" ? "SUBJECT / INFERRED EMOTION" : "OBSERVER / FEELING") : (perspective === "subject" ? "観察対象の感情のにじみ" : "観察者の感情のにじみ");
+    const names = { positive: "Positive", neutral: "Ambivalent / neutral", negative: "Negative", unknown: "Unclassified" };
+    heading.textContent = english ? "FEELING DENSITY" : "感情のにじみ";
     meaning.textContent = english ? "18–20 / 20–22 / 22–24 · Color: impression / Density: local records" : "18–20 / 20–22 / 22–24 · 色：印象 ／ 濃さ：その場所の観察密度";
     const total = [...lastCounts.values()].reduce((sum, count) => sum + count, 0);
     summary.textContent = english ? `${visiblePeriods} boxes · ${locatedCount} placed / ${total} records` : `${visiblePeriods}つの箱 · 配置 ${locatedCount} / 全 ${total}件`;
@@ -77,7 +74,6 @@ export function createImpressionVolume({ parent, memos, project, startTime, endT
     }));
     const caution = english ? "Saved DB classifications take priority; unanalysed records use text inference. Subject emotions remain observational estimates." : "DBの保存済み判定を優先し、未分析は文面から仮分類。対象の感情は観察からの推定です。";
     note.textContent = english ? `${unplacedCount} unplaced. ${caution} Ink motion is illustrative.` : `位置なし・範囲外 ${unplacedCount}件。${caution}にじみは演出です。`;
-    legend.dataset.perspective = perspective;
     legend.dataset.recordCount = String(total);
     legend.dataset.visiblePeriods = String(visiblePeriods);
     legend.dataset.locatedCount = String(locatedCount);
@@ -99,12 +95,12 @@ export function createImpressionVolume({ parent, memos, project, startTime, endT
       layer.visible = period.start <= currentTime && period.end > rangeStart
         && (!period.memos.length || period.memos.some(matchesOriginal));
       if (!layer.visible) continue;
-      const volumes = collectImpressionVolumes({ period, currentTime, rangeStart, matches: matchesOriginal, getType });
+      const volumes = collectImpressionVolumes({ period, currentTime, rangeStart, matches: matchesOriginal, getType: getImpressionType });
       visiblePeriods += 1;
       visibleBoxes += 1;
-      const key = `${perspective}:` + period.memos.map((memo, index) => memo.time <= currentTime && memo.time >= rangeStart && matchesOriginal(memo) ? index : "").join(",");
+      const key = period.memos.map((memo, index) => memo.time <= currentTime && memo.time >= rangeStart && matchesOriginal(memo) ? index : "").join(",");
       if (key !== entry.lastKey) {
-        const density = buildImpressionDensity({ memos: period.memos, domain, currentTime, rangeStart, matches: matchesOriginal, referenceMax, getType });
+        const density = buildImpressionDensity({ memos: period.memos, domain, currentTime, rangeStart, matches: matchesOriginal, referenceMax, getType: getImpressionType });
         fluid.update(density.data);
         entry.located = density.located;
         entry.unplaced = density.unplaced;
@@ -124,6 +120,5 @@ export function createImpressionVolume({ parent, memos, project, startTime, endT
     legend, update,
     animate(time) { if (group.visible) for (const { layer, fluid } of entries) if (layer.visible) fluid.animate(reducedMotion.matches ? 0 : time); },
     setLanguage(next) { language = next; renderLegend(); },
-    setPerspective(next) { perspective = next === "subject" ? "subject" : "observer"; },
   };
 }

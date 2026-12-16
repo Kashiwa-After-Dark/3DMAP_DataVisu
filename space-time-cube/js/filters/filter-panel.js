@@ -1,24 +1,23 @@
 /**
  * ファイル概要: 絞り込みパネルを作成し、属性・感情・行動の判定結果をまとめる。
  */
-import { ACTIVITY_TYPES } from "../../../backend/activityClassifier.js?v=20261028-02";
-import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=20261029-db1";
-import { matchesActivityFilter } from "./activities/activity-filter.js";
-import { matchesAttributeFilter } from "./attributes/attribute-filter.js?v=guide2";
+import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=20261215-saved-filters";
+import { matchesActivityFilter } from "./activities/activity-filter.js?v=20261215-saved-filters";
+import { matchesAttributeFilter } from "./attributes/attribute-filter.js?v=20261215-saved-filters";
 import { symbols, groupIcons, pictogram } from "./statistics-pictograms.js";
 import { AGE_STYLES } from "../../../backend/visualEncoding.js?v=20261028-02";
-import { matchesEmotionFilter } from "./emotions/emotion-filter.js";
+import { matchesEmotionFilter } from "./emotions/emotion-filter.js?v=20261215-combined-feeling";
 
-export function createLegendFilter({ root, categories, sources, onChange, onSourcesReset }) {
+export function createLegendFilter({ root, categories, sources, activityEntries, onChange, onSourcesReset }) {
   const ageKeys = ["C", "H", "U", "Y", "A", "S", "UN"];
   const groupKeys = ["B", "G", "BG", "GG", "XG", "CP", "FM", "MX", "UN", "OBJ"];
   const allSourceIds = sources.map((source) => source.id);
+  const allActivityIds = [...activityEntries.map(({ id }) => id), "object"];
   const state = {
     ageCategories: new Set(ageKeys),
     groupCategories: new Set(groupKeys),
-    activityTypes: new Set([...ACTIVITY_TYPES.map((entry) => entry.id), "object"]),
+    activityTypes: new Set(allActivityIds),
     impressionTypes: new Set([...IMPRESSION_TYPES.map((entry) => entry.id), "object"]),
-    impressionPerspective: "observer",
     sources: new Set(allSourceIds),
     minCount: 0,
     maxCount: Infinity,
@@ -78,7 +77,7 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
   const header = makeHeader({
     countReadout,
     onReset: () => {
-      resetState(state, root, allSourceIds);
+      resetState(state, root, allSourceIds, allActivityIds);
       onSourcesReset?.();
       onChange?.();
     },
@@ -192,10 +191,9 @@ export function createLegendFilter({ root, categories, sources, onChange, onSour
     displayModeTabs: [...tabList.querySelectorAll("[data-marker-mode]")],
     setActiveTab,
     getActiveTab: () => activeTab,
-    setVisualCategories: (mode, ids, perspective) => {
+    setVisualCategories: (mode, ids) => {
       if (mode === "activity") state.activityTypes = new Set([...ids, "object"]);
       if (mode === "impression") state.impressionTypes = new Set([...ids, "object"]);
-      if (mode === "impression" && perspective) state.impressionPerspective = perspective;
       onChange?.();
     },
     setStored,
@@ -386,7 +384,7 @@ function syncCountRangeUi(root, changedInput) {
   if (readout) readout.textContent = `${min}–${max}${max >= 30 ? '+' : ''}`;
 }
 
-function resetState(state, root, allSourceIds) {
+function resetState(state, root, allSourceIds, allActivityIds) {
   for (const input of root.querySelectorAll("input")) {
     if (input.type === "checkbox") input.checked = true;
     if (input.name === "min-count") input.value = "0";
@@ -396,7 +394,7 @@ function resetState(state, root, allSourceIds) {
   syncCountRangeUi(root);
   syncStateFromUi(state, root);
   state.sources = new Set(allSourceIds);
-  state.activityTypes = new Set([...ACTIVITY_TYPES.map((entry) => entry.id), "object"]);
+  state.activityTypes = new Set(allActivityIds);
   state.impressionTypes = new Set([...IMPRESSION_TYPES.map((entry) => entry.id), "object"]);
 }
 

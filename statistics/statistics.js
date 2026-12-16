@@ -5,12 +5,11 @@
 // 共通データ（backend/ の既存関数を再利用し、対象日・ルート設定は変更しない）
 import { fetchPublicRouteHistory, publicSourceLookup, PUBLIC_SURVEY_DATE } from "../backend/publicRouteApi.js?v=20261029-db1";
 import { ROUTE_SOURCES, resolveSurveySources } from "../backend/surveyConfig.js?v=20261025-01";
-import { ACTIVITY_TYPES, classifyActivity } from "../backend/activityClassifier.js?v=20261028-01";
-import { IMPRESSION_TYPES, classifyImpression } from "../backend/impressionClassifier.js?v=20261029-db1";
-import { storedEmotionId } from "../backend/storedEmotion.js?v=20261029-db1";
+import { ACTIVITY_TYPES } from "../backend/activityClassifier.js?v=20261028-01";
+import { activityLegend, normalizeObservationQuery, observationActivities, observationFilterFields, observationSearchText } from "../backend/apiObservationFilters.js";
+import { IMPRESSION_TYPES, classifyImpression } from "../backend/impressionClassifier.js?v=20261215-saved-filters";
+import { storedEmotionReview } from "../backend/storedEmotion.js?v=20261215-saved-filters";
 import { AGE_STYLES } from "../backend/visualEncoding.js?v=20261028-02";
-// 観察者／観察対象の感情の区別はスペースタイムキューブと同じ判定を読み取り専用で使う
-import { getPerspectiveImpressionType } from "../space-time-cube/js/impression-visualization/emotion-perspective.js?v=20261029-db1";
 // 調査当日の天候・鉄道状況（テラス画面の定数を読み取りのみ）
 import { getStationContext } from "../terrace-visualization/js/stationContextData.js";
 
@@ -159,9 +158,8 @@ const I18N = {
     sMove: "動き・駅との向き",
     sPicto: "組み合わせ",
     sAgeSize: "年齢・人数",
-    sActSubject: "行動・見え方",
-    sSizeObserver: "人数別・観察者",
-    sMoreEmotion: "人数×行動・総合",
+    sActivityEmotion: "行動・感情",
+    sSizeEmotion: "人数別・感情",
     sPlaceChar: "過ごし方",
     sPlaceTable: "人と物の比較",
     sObjKinds: "種類・状態",
@@ -177,11 +175,11 @@ const I18N = {
     fGroupBig: "{pct}",
     fGroup: "いちばん多い組み合わせは「{label}」（{n} 組）。1人で来ていた人は、男性が女性の {ratio} 倍でした。",
     fSoloBig: "{solo} → {group}",
-    fSolo: "観察対象が「否定的・懸念」に見えた割合。1人では {solo}、3人以上のグループでは {group} でした（観察者から見た様子）。",
+    fSolo: "「否定的・懸念」に分類された記録の割合は、1人では {solo}、3人以上のグループでは {group} でした。",
     fPlaceBig: "{pct}",
     fPlace: "「{place}」では記録の {pct} が座っていて、{talk} が会話でした。場所ごとに過ごし方がはっきり違います。",
-    fObserverBig: "{n} 件",
-    fObserver: "観察者自身が否定的に感じた記録 {total} 件のうち、いちばん多い言葉は「{word}」でした。",
+    fNegativeBig: "{n} 件",
+    fNegative: "「否定的・懸念」に分類された記録 {total} 件のうち、いちばん多い言葉は「{word}」でした。",
     pictUnit: "1 アイコン ＝ 1 組。10 組ごとに区切っています。",
     pictSolo: "1人",
     pictGroups: "2人以上",
@@ -232,12 +230,10 @@ const I18N = {
     size: "1件あたりの人数",
     sizeNote: "範囲で記録された人数は中間値で区分しています。",
     activity: "行動分類",
-    activityNote: "activityClassifier.js の分類（観察文から推定）です。",
+    activityNote: "APIの保存済み行動分類を使用。複数タグの記録は各タグに1件ずつ数えます。",
+    objectFeelingNote: "物の印象は記述から推定しています。",
     emotion: "感情・印象（総合）",
-    emotionNote: "impressionClassifier.js の分類です。DBで確認済みの判定（{db} 件）を優先し、残り（{text} 件）は文言から推定しています。",
-    observer: "観察者の感情",
-    subject: "観察対象の感情",
-    perspectiveNote: "スペースタイムキューブと同じ視点別判定です。視点が一致しない記録は「判定保留」になります。",
+    emotionNote: "保存済み判定 {db} 件。判定がない人物記録 {text} 件は判定保留です。",
     wordCloud: "ワードクラウド",
     wordRanking: "頻出語ランキング",
     wordNote: "行動と印象の記述から語を抽出しています。語をクリックすると、その語を含む観察メモを表示します。",
@@ -318,16 +314,15 @@ const I18N = {
     directionNote: "駅との向きが記録された {n} 件だけを数えています（人の記録 {total} 件中）。",
     sizeTitle: "人数別に見ると",
     sizeActivity: "1件あたりの人数 × 行動（100%積み上げ）",
-    sizeSubject: "1件あたりの人数 × 観察対象の感情（100%積み上げ）",
-    sizeNote: "範囲で記録された人数は中間値で区分しています。観察対象の感情は観察者から見た様子で、本人の気持ちとは限りません。",
+    sizeEmotion: "1件あたりの人数 × 感情（100%積み上げ）",
+    sizeNote: "範囲で記録された人数は中間値で区分しています。",
     rowSize: "人数",
-    observerWords: "観察者が否定的に感じた記述",
-    observerWordsNote: "観察者の感情が「否定的」と判定された記録の印象を、書かれたまま数えています（同じ文言だけをまとめ、言い換えは別に数えます）。",
+    negativeWords: "否定的・懸念に分類された記述",
+    negativeWordsNote: "「否定的・懸念」に分類された記録の印象を、書かれたまま数えています（同じ文言だけをまとめ、言い換えは別に数えます）。",
     placeCharTitle: "場所ごとの過ごし方",
     placeDimLabel: "見る項目",
     placeDimMotion: "動き",
     placeDimActivity: "行動",
-    placeDimSubject: "観察対象の感情",
     placeDimPeriod: "時間帯",
     placeCharNote: "選択中の時間帯で {min} 件以上記録された場所を、件数の多い順に最大 {rows} か所表示しています。場所名は場所コードの意味名を優先しています。",
     rowPlace: "場所",
@@ -386,9 +381,8 @@ const I18N = {
     sMove: "Movement & direction",
     sPicto: "Make-up",
     sAgeSize: "Age & size",
-    sActSubject: "Activity & how they looked",
-    sSizeObserver: "By size & observer",
-    sMoreEmotion: "Size × activity & overall",
+    sActivityEmotion: "Activity & emotion",
+    sSizeEmotion: "By size & emotion",
     sPlaceChar: "How places are used",
     sPlaceTable: "People vs objects",
     sObjKinds: "Type & state",
@@ -404,16 +398,16 @@ const I18N = {
     fGroupBig: "{pct}",
     fGroup: "The most common make-up is “{label}” ({n} groups). Men on their own outnumbered women on their own {ratio} to 1.",
     fSoloBig: "{solo} → {group}",
-    fSolo: "Share of records where the subject looked negative: {solo} for people alone, {group} for groups of three or more (as seen by the observer).",
+    fSolo: "Share of records classified as negative: {solo} for people alone and {group} for groups of three or more.",
     fPlaceBig: "{pct}",
     fPlace: "At “{place}”, {pct} of records were sitting and {talk} were talking — places are used very differently.",
-    fObserverBig: "{n}",
-    fObserver: "Of {total} records where the observer felt negative, the most common word was “{word}”.",
+    fNegativeBig: "{n}",
+    fNegative: "Of {total} records classified as negative, the most common word was “{word}”.",
     pictUnit: "1 icon = 1 group, in blocks of 10.",
     pictSolo: "Alone",
     pictGroups: "Two or more",
     q_attributes: "Who came, and with how many",
-    q_activity: "What they did and how they looked",
+    q_activity: "Recorded activities and emotions",
     q_words: "Words that come up often",
     q_places: "Where, and how places were used",
     q_memos: "Read the original records",
@@ -459,12 +453,10 @@ const I18N = {
     size: "People per record",
     sizeNote: "Count ranges are binned at their midpoint.",
     activity: "Activity",
-    activityNote: "Categories from activityClassifier.js (inferred from notes).",
+    activityNote: "Uses saved activity categories. A record with multiple tags is counted once per tag.",
+    objectFeelingNote: "Object impressions are inferred from the written record.",
     emotion: "Emotion (overall)",
-    emotionNote: "Categories from impressionClassifier.js. DB-reviewed results ({db}) take priority; the rest ({text}) are inferred from text.",
-    observer: "Observer feeling",
-    subject: "Subject emotion",
-    perspectiveNote: "Same perspective rules as the Space-Time Cube. Records from the other perspective are unclassified.",
+    emotionNote: "Saved assessments: {db}. Records without a saved assessment: {text} (unclassified).",
     wordCloud: "Word cloud",
     wordRanking: "Frequent words",
     wordNote: "Words come from activity and impression notes. Select a word to list the notes that contain it.",
@@ -545,16 +537,15 @@ const I18N = {
     directionNote: "Only the {n} records with a direction are counted (of {total} people records).",
     sizeTitle: "By group size",
     sizeActivity: "People per record × activity (100% stacked)",
-    sizeSubject: "People per record × subject emotion (100% stacked)",
-    sizeNote: "Count ranges are binned at their midpoint. Subject emotion is how the observer saw them, not their own report.",
+    sizeEmotion: "People per record × emotion (100% stacked)",
+    sizeNote: "Count ranges are binned at their midpoint.",
     rowSize: "People",
-    observerWords: "What observers felt negative about",
-    observerWordsNote: "Impressions of records whose observer feeling is negative, counted as written (only identical wording is merged).",
+    negativeWords: "Impressions classified as negative",
+    negativeWordsNote: "Impressions of records classified as negative, counted as written (only identical wording is merged).",
     placeCharTitle: "How each place is used",
     placeDimLabel: "Show",
     placeDimMotion: "Movement",
     placeDimActivity: "Activity",
-    placeDimSubject: "Subject emotion",
     placeDimPeriod: "Time",
     placeCharNote: "Places with at least {min} records in the selected time, up to {rows}, most records first. Place-code meanings are used where available.",
     rowPlace: "Place",
@@ -580,8 +571,8 @@ const LABELS = {
     group: { B: "Man alone", G: "Woman alone", BG: "Group of men", GG: "Group of women", XG: "Mixed-gender group", CP: "Couple", FM: "Family", MX: "Mixed ages", UN: "Unknown" },
     gender: { M: "Male", F: "Female", X: "Mixed", U: "Unknown" },
     size: { 1: "1", 2: "2", "3-4": "3–4", "5-9": "5–9", "10-19": "10–19", "20+": "20+", UN: "Unknown" },
-    activity: { conversation: "Conversation", waiting: "Waiting", food: "Food / drink", rest: "Rest", play: "Play / expression", phone: "Phone", work: "Work", passing: "Moving", other: "Other" },
-    impression: { positive: "Positive", neutral: "Neutral / calm", negative: "Negative / concern", unknown: "Unclassified" },
+    activity: { call: "Phone call", filming: "Photography / filming", movement: "Moving", rest_phone_wait: "Rest / phone use / waiting", food_shopping: "Eating / shopping", solicitation: "Solicitation", security: "Security", skateboard: "Skateboarding / exercise", protest: "Protest", performance: "Performance", unclassified: "Unclassified", conversation: "Conversation", waiting: "Waiting", food: "Food / drink", rest: "Rest", play: "Play / expression", phone: "Phone", work: "Work", passing: "Moving", other: "Other" },
+    impression: { positive: "Positive", neutral: "Ambivalent / neutral", negative: "Negative / concern", unknown: "Unclassified" },
     motion: { standing: "Standing", sitting: "Sitting", walking: "Walking", running: "Running", cycling: "Cycling", other: "Other", UN: "Unknown" },
     direction: { to_station: "To station", from_station: "From station", crossing: "Crossing", mixed: "Mixed" },
     sizeGroup: { 1: "1", 2: "2", "3-4": "3–4", "5+": "5+" },
@@ -633,7 +624,11 @@ const elements = {
 
 const t = (key, vars = {}) => String(I18N[state.lang][key] ?? I18N.ja[key] ?? key)
   .replace(/\{(\w+)\}/g, (_, name) => (vars[name] ?? ""));
-const label = (dimension, key) => LABELS[state.lang][dimension]?.[key] ?? LABELS.ja[dimension]?.[key] ?? key;
+let savedActivityEntries = [];
+const activityKeys = () => savedActivityEntries.map(({ id }) => id);
+const label = (dimension, key) => LABELS[state.lang][dimension]?.[key]
+  ?? (dimension === "activity" ? savedActivityEntries.find(({ id }) => id === key)?.label : null)
+  ?? LABELS.ja[dimension]?.[key] ?? key;
 const numberFormat = () => new Intl.NumberFormat(state.lang === "en" ? "en-US" : "ja-JP", { maximumFractionDigits: 1 });
 const fmt = (value) => numberFormat().format(value);
 const pct = (value, total) => (total ? `${new Intl.NumberFormat(state.lang === "en" ? "en-US" : "ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format((value / total) * 100)}%` : "–");
@@ -673,6 +668,8 @@ async function loadData() {
       state.unmatched = data.memos.length - matched.length;
       if (state.unmatched) console.warn("Unconfigured API sources:", data.memos.filter((record) => !findSource(record)).map((record) => record.sourceFilename));
       state.records = matched.map(toViewRecord).filter(Boolean);
+      savedActivityEntries = activityLegend(state.records);
+      for (const { id, color } of savedActivityEntries) COLORS.activity[id] = color;
       state.routeCount = sources.length;
       state.trackCount = data.tracks.filter((track) => findSource(track)).length;
     }
@@ -705,22 +702,19 @@ function toViewRecord(record, index) {
     desc: [rawDesc || [record.activity, record.impression].filter(Boolean).join(" / "),
       isObject ? record.impression : "",
       record.memo ? `メモ: ${record.memo}` : ""].filter(Boolean).join(" / "),
-    subject: record.subject || "",
     place: record.place || "",
     activity: record.activity || "",
     impression: record.impression || "",
     recordMemo: record.memo || "",
-    emotionAnalysis: record.emotionAnalysis || null,
+    ...observationFilterFields(record),
     translations: record.translations || {},
   };
   memo.period = PERIODS.find((period) => memo.hour >= period.start && memo.hour < period.end)?.id ?? null;
   memo.bin = memo.hour >= 18 && memo.hour < 24 ? Math.floor(((memo.hour - 18) * 60) / BIN_MINUTES) : null;
-  memo.searchText = [record.subject, record.activity, record.impression, record.place, record.objectName, record.state, record.memo,
-    ...Object.values(record.translations?.en || {})].filter(Boolean).join(" ").toLocaleLowerCase("ja");
+  memo.searchText = observationSearchText({ ...record, ...memo });
   memo.placeKey = placeKeyFor(record);
   memo.impressionId = classifyImpression(memo);
-  memo.emotionSource = storedEmotionId(memo) === null ? "text" : "db";
-  memo.observerId = getPerspectiveImpressionType(memo, "observer")?.id || "unknown";
+  memo.emotionSource = storedEmotionReview(memo) ? "db" : "missing";
   if (isObject) {
     const quantity = Number(record.qty);
     memo.objectName = String(record.objectName || rawName || "").trim();
@@ -747,13 +741,13 @@ function toViewRecord(record, index) {
   memo.isRange = hasMin && hasMax && max !== min;
   memo.count = hasMin ? (hasMax ? (min + max) / 2 : min) : null;
   memo.sizeKey = memo.count == null ? "UN" : SIZE_BINS.find((bin) => memo.count >= bin.min && memo.count <= bin.max)?.key || "UN";
-  memo.activityId = classifyActivity(memo);
+  memo.activityIds = observationActivities(memo).map(({ id }) => id);
+  memo.activityId = memo.activityIds[0];
   const motions = String(record.motion || "").split("|").map((value) => value.trim()).filter(Boolean)
     .map((value) => (MOTION_KEYS.includes(value) ? value : "other"));
   memo.motions = motions.length ? [...new Set(motions)] : ["UN"];
   memo.direction = DIRECTION_KEYS.includes(record.direction) ? record.direction : null;
   memo.sizeGroup = memo.count == null ? null : memo.count <= 1 ? "1" : memo.count <= 2 ? "2" : memo.count <= 4 ? "3-4" : "5+";
-  memo.subjectId = getPerspectiveImpressionType(memo, "subject")?.id || "unknown";
   memo.terms = termsFor(memo);
   return memo;
 }
@@ -1089,31 +1083,27 @@ function peoplePages() {
   const ageItems = AGE_KEYS.map((key) => ({ key, label: label("age", key), value: records.filter((record) => record.ages.includes(key)).length, color: COLORS.age[key] }));
   const genderItems = tally(records, (record) => record.gender, GENDER_KEYS, "gender");
   const sizeItems = tally(records, (record) => record.sizeKey, SIZE_BINS.map((bin) => bin.key), "size", COLORS.neutral);
-  const activityItems = tally(records, (record) => record.activityId, ACTIVITY_TYPES.map((item) => item.id), "activity");
+  const activityItems = tally(records, (record) => record.activityIds, activityKeys(), "activity");
   const impressionKeys = IMPRESSION_TYPES.map((item) => item.id);
   const emotionItems = tally(records, (record) => record.impressionId, impressionKeys, "impression");
-  const observerItems = tally(records, (record) => record.observerId, impressionKeys, "impression");
-  const subjectItems = tally(records, (record) => record.subjectId, impressionKeys, "impression");
 
   const chart = {
     periodCount: barChart({ id: "period-count", title: t("periodCount"), items: periodItems(all, () => 1), total: all.length, unit: t("items"), highlight: state.period, drillFor: periodDrill }),
     periodPeople: barChart({ id: "period-people", title: t("periodPeople"), items: periodItems(all, (record) => record.count || 0), total: sumCounts(all), unit: t("personsUnit"), highlight: state.period, drillFor: periodDrill, note: t("kpiPeopleNote", { n: fmt(all.filter((record) => record.isRange).length) }) }),
     crossAge: stackedChart({ id: "cross-age", title: t("crossAge"), records: all, keys: AGE_KEYS, dimension: "age", valuesOf: (record) => record.ages, note: [t("ageNote"), t("crossHighlight")].join(" ") }),
     crossGroup: stackedChart({ id: "cross-group", title: t("crossGroup"), records: all, keys: GROUP_KEYS, dimension: "group", valuesOf: (record) => [record.group], note: t("crossHighlight") }),
-    crossActivity: stackedChart({ id: "cross-activity", title: t("crossActivity"), records: all, keys: ACTIVITY_TYPES.map((item) => item.id), dimension: "activity", valuesOf: (record) => [record.activityId], note: t("crossHighlight") }),
+    crossActivity: stackedChart({ id: "cross-activity", title: t("crossActivity"), records: all, keys: activityKeys(), dimension: "activity", valuesOf: (record) => record.activityIds, note: [t("crossHighlight"), t("activityNote")].join(" ") }),
     crossEmotion: stackedChart({ id: "cross-emotion", title: t("crossEmotion"), records: all, keys: impressionKeys, dimension: "impression", valuesOf: (record) => [record.impressionId], note: t("crossHighlight") }),
     crossMotion: stackedChart({ id: "cross-motion", title: t("crossMotion"), records: all, keys: MOTION_KEYS, dimension: "motion", valuesOf: (record) => record.motions, note: t("motionNote") }),
     crossDirection: stackedChart({ id: "cross-direction", title: t("crossDirection"), records: all.filter((record) => record.direction), keys: DIRECTION_KEYS, dimension: "direction", valuesOf: (record) => [record.direction], note: t("directionNote", { n: fmt(all.filter((record) => record.direction).length), total: fmt(all.length) }) }),
     age: barChart({ id: "age", title: t("age"), items: ageItems, total: records.length, unit: t("items"), note: t("ageNote"), multi: true, drillFor: (item) => ({ label: `${t("age")}: ${item.label}`, test: (record) => record.ages.includes(item.key) }) }),
     size: barChart({ id: "size", title: t("size"), items: sizeItems, total: records.length, unit: t("items"), note: t("sizeNote"), drillFor: dimensionDrill("size", (record) => record.sizeKey) }),
     gender: barChart({ id: "gender", title: t("gender"), items: genderItems, total: records.length, unit: t("items"), drillFor: dimensionDrill("gender", (record) => record.gender) }),
-    activity: barChart({ id: "activity", title: t("activity"), items: activityItems, total: records.length, unit: t("items"), note: t("activityNote"), drillFor: dimensionDrill("activity", (record) => record.activityId) }),
-    subject: barChart({ id: "subject", title: t("subject"), items: subjectItems, total: records.length, unit: t("items"), note: t("perspectiveNote"), drillFor: dimensionDrill("impression", (record) => record.subjectId, t("subject")) }),
-    sizeSubject: stackedChart({ id: "size-subject", title: t("sizeSubject"), records, keys: impressionKeys, dimension: "impression", valuesOf: (record) => [record.subjectId], rowDefs: sizeRows(), rowTitle: t("rowSize"), note: t("sizeNote") }),
-    observerWords: barChart({ id: "observer-words", title: t("observerWords"), items: rankItems(records.filter((record) => record.observerId === "negative"), (record) => record.impression.trim() || "UN", () => 1), total: records.filter((record) => record.observerId === "negative").length, unit: t("items"), note: t("observerWordsNote"), drillFor: (item) => ({ label: `${t("observerWords")}: ${item.label}`, test: item.keys ? (record) => record.observerId === "negative" && item.keys.has(record.impression.trim() || "UN") : (record) => record.observerId === "negative" && (record.impression.trim() || "UN") === item.key }) }),
-    sizeActivity: stackedChart({ id: "size-activity", title: t("sizeActivity"), records, keys: ACTIVITY_TYPES.map((item) => item.id), dimension: "activity", valuesOf: (record) => [record.activityId], rowDefs: sizeRows(), rowTitle: t("rowSize"), note: t("sizeNote") }),
+    activity: barChart({ id: "activity", title: t("activity"), items: activityItems, total: records.length, unit: t("items"), note: t("activityNote"), multi: true, drillFor: dimensionDrill("activity", (record) => record.activityIds) }),
+    sizeEmotion: stackedChart({ id: "size-emotion", title: t("sizeEmotion"), records, keys: impressionKeys, dimension: "impression", valuesOf: (record) => [record.impressionId], rowDefs: sizeRows(), rowTitle: t("rowSize"), note: t("sizeNote") }),
+    negativeWords: barChart({ id: "negative-words", title: t("negativeWords"), items: rankItems(records.filter((record) => record.impressionId === "negative"), (record) => record.impression.trim() || "UN", () => 1), total: records.filter((record) => record.impressionId === "negative").length, unit: t("items"), note: t("negativeWordsNote"), drillFor: (item) => ({ label: `${t("negativeWords")}: ${item.label}`, test: item.keys ? (record) => record.impressionId === "negative" && item.keys.has(record.impression.trim() || "UN") : (record) => record.impressionId === "negative" && (record.impression.trim() || "UN") === item.key }) }),
+    sizeActivity: stackedChart({ id: "size-activity", title: t("sizeActivity"), records, keys: activityKeys(), dimension: "activity", valuesOf: (record) => record.activityIds, rowDefs: sizeRows(), rowTitle: t("rowSize"), note: [t("sizeNote"), t("activityNote")].join(" ") }),
     emotion: barChart({ id: "emotion", title: t("emotion"), items: emotionItems, total: records.length, unit: t("items"), note: t("emotionNote", { db: fmt(dbCount), text: fmt(records.length - dbCount) }), drillFor: dimensionDrill("impression", (record) => record.impressionId, t("emotion")) }),
-    observer: barChart({ id: "observer", title: t("observer"), items: observerItems, total: records.length, unit: t("items"), note: t("perspectiveNote"), drillFor: dimensionDrill("impression", (record) => record.observerId, t("observer")) }),
   };
   const overview = `
     <div class="overview">
@@ -1145,10 +1135,9 @@ function peoplePages() {
       screen(t("gender"), [chart.gender], 1),
     ] },
     { id: "activity", title: t("secActEmo"), q: t("q_activity"), screens: [
-      screen(t("sActSubject"), [chart.activity, chart.subject]),
-      screen(t("sSizeObserver"), [chart.sizeSubject, chart.observerWords]),
-      screen(t("sMoreEmotion"), [chart.sizeActivity, chart.emotion]),
-      screen(t("observer"), [chart.observer], 1),
+      screen(t("sActivityEmotion"), [chart.activity, chart.emotion]),
+      screen(t("sSizeEmotion"), [chart.sizeActivity, chart.sizeEmotion]),
+      screen(t("negativeWords"), [chart.negativeWords], 1),
     ] },
     { id: "words", title: t("secWords"), q: t("q_words"), screens: [screen(t("secWords"), [renderWords(records)], 1)] },
     { id: "places", title: t("secPlace"), q: t("q_places"), screens: [
@@ -1198,7 +1187,7 @@ function objectPages() {
       ]),
       screen(t("sObjFeel"), [
         barChart({ id: "obj-feeling", title: t("objFeeling"), items: feelingItems, total: records.length, unit: t("items"), drillFor: freeDrill(t("fieldFeeling"), (record) => record.feelingKey) }),
-        `<div>${barChart({ id: "obj-feeling-class", title: t("objFeelingClass"), items: feelingClassItems, total: records.length, unit: t("items"), note: t("activityNote").replace("activityClassifier.js", "impressionClassifier.js").replace("（観察文から推定）", "（記述から推定）"), drillFor: dimensionDrill("impression", (record) => record.impressionId, t("objFeelingClass")) })}${aliasNote()}</div>`,
+        `<div>${barChart({ id: "obj-feeling-class", title: t("objFeelingClass"), items: feelingClassItems, total: records.length, unit: t("items"), note: t("objectFeelingNote"), drillFor: dimensionDrill("impression", (record) => record.impressionId, t("objFeelingClass")) })}${aliasNote()}</div>`,
       ]),
     ] },
     { id: "places", title: t("secObjPlace"), q: t("q_places"), screens: [
@@ -1214,7 +1203,7 @@ function tally(records, keyOf, keys, dimension, fixedColor) {
   return keys.map((key) => ({
     key,
     label: label(dimension, key),
-    value: records.filter((record) => keyOf(record) === key).length,
+    value: records.filter((record) => matchesDimension(keyOf(record), key)).length,
     color: fixedColor || COLORS[dimension]?.[key] || COLORS.neutral,
   }));
 }
@@ -1254,8 +1243,12 @@ function periodDrill(item) {
   return { label: `${t("period")}: ${item.label}`, period: item.key, test: () => true };
 }
 
+function matchesDimension(value, key) {
+  return Array.isArray(value) ? value.includes(key) : value === key;
+}
+
 function dimensionDrill(dimension, keyOf, title) {
-  return (item) => ({ label: `${title || t(dimension)}: ${item.label}`, test: (record) => keyOf(record) === item.key });
+  return (item) => ({ label: `${title || t(dimension)}: ${item.label}`, test: (record) => matchesDimension(keyOf(record), item.key) });
 }
 
 function freeDrill(title, keyOf) {
@@ -1307,8 +1300,8 @@ function renderFindings(all) {
   const solo = all.filter((record) => record.sizeGroup === "1");
   const crowd = all.filter((record) => record.sizeGroup === "3-4" || record.sizeGroup === "5+");
   if (solo.length >= SMALL_SAMPLE && crowd.length >= SMALL_SAMPLE) {
-    const neg = (list) => pct(list.filter((record) => record.subjectId === "negative").length, list.length);
-    cards.push({ big: t("fSoloBig", { solo: neg(solo), group: neg(crowd) }), text: t("fSolo", { solo: neg(solo), group: neg(crowd) }), target: "chart-size-subject" });
+    const neg = (list) => pct(list.filter((record) => record.impressionId === "negative").length, list.length);
+    cards.push({ big: t("fSoloBig", { solo: neg(solo), group: neg(crowd) }), text: t("fSolo", { solo: neg(solo), group: neg(crowd) }), target: "chart-size-emotion" });
   }
   const placeCounts = new Map();
   for (const record of all) if (record.placeKey !== "UN") placeCounts.set(record.placeKey, (placeCounts.get(record.placeKey) || 0) + 1);
@@ -1317,10 +1310,10 @@ function renderFindings(all) {
     return { place, list, share: list.filter((record) => record.motions.includes("sitting")).length / list.length };
   }).sort((a, b) => b.share - a.share)[0];
   if (sitting) {
-    const talk = sitting.list.filter((record) => record.activityId === "conversation").length;
+    const talk = sitting.list.filter((record) => record.activityIds.includes("conversation")).length;
     cards.push({ big: t("fPlaceBig", { pct: pct(sitting.share * sitting.list.length, sitting.list.length) }), text: t("fPlace", { place: sitting.place, pct: pct(sitting.share * sitting.list.length, sitting.list.length), talk: pct(talk, sitting.list.length) }), target: "chart-place-character" });
   }
-  const negatives = all.filter((record) => record.observerId === "negative");
+  const negatives = all.filter((record) => record.impressionId === "negative");
   if (negatives.length >= SMALL_SAMPLE) {
     const words = new Map();
     for (const record of negatives) {
@@ -1328,7 +1321,7 @@ function renderFindings(all) {
       if (word) words.set(word, (words.get(word) || 0) + 1);
     }
     const [word, n] = [...words.entries()].sort((a, b) => b[1] - a[1])[0] || [];
-    if (word) cards.push({ big: t("fObserverBig", { n: fmt(n) }), text: t("fObserver", { total: fmt(negatives.length), word }), target: "chart-observer-words" });
+    if (word) cards.push({ big: t("fNegativeBig", { n: fmt(n) }), text: t("fNegative", { total: fmt(negatives.length), word }), target: "chart-negative-words" });
   }
   return `
     <ol class="findings" role="list">
@@ -1657,7 +1650,7 @@ function renderPlaceCharacter(records) {
   const dim = dims.includes(state.placeDim) ? state.placeDim : "motion";
   const config = {
     motion: { keys: MOTION_KEYS, dimension: "motion", valuesOf: (record) => record.motions, note: t("motionNote") },
-    activity: { keys: ACTIVITY_TYPES.map((item) => item.id), dimension: "activity", valuesOf: (record) => [record.activityId], note: t("activityNote") },
+    activity: { keys: activityKeys(), dimension: "activity", valuesOf: (record) => record.activityIds, note: t("activityNote") },
     age: { keys: AGE_KEYS, dimension: "age", valuesOf: (record) => record.ages, note: t("ageNote") },
     impression: { keys: IMPRESSION_TYPES.map((item) => item.id), dimension: "impression", valuesOf: (record) => [record.impressionId], note: t("emotionNote", { db: fmt(records.filter((record) => record.emotionSource === "db").length), text: fmt(records.filter((record) => record.emotionSource !== "db").length) }) },
     period: { keys: PERIODS.map((period) => period.id), dimension: "periodDim", valuesOf: (record) => [record.period], note: "" },
@@ -1751,7 +1744,7 @@ function updateMemoResults() {
 function renderMemoResults(all) {
   const drill = state.drill;
   const period = drill?.period || state.period;
-  const query = state.memoQuery.trim().toLocaleLowerCase("ja");
+  const query = normalizeObservationQuery(state.memoQuery);
   const list = periodRecords(all, period)
     .filter((record) => !drill || drill.test(record))
     .filter((record) => !query || record.searchText.includes(query))
@@ -1806,7 +1799,7 @@ function memoItem(record) {
         ${tag(COLORS.group[record.group], label("group", record.group))}
         ${tag(COLORS.gender[record.gender], label("gender", record.gender))}
         <span class="tag">${esc(count)}${esc(t("personsUnit"))}</span>
-        ${tag(COLORS.activity[record.activityId], label("activity", record.activityId))}
+        ${record.activityIds.map((id) => tag(COLORS.activity[id], label("activity", id))).join("")}
         ${tag(COLORS.impression[record.impressionId], label("impression", record.impressionId))}
       </p>
     </li>`;
@@ -2150,7 +2143,7 @@ function delta(all, weightOf, unit) {
 }
 
 /* ------------------------------------------------------------------
- * 色分け（スペースタイムキューブの「年齢／行動／観察者印象」の表示モードと同じ色の意味）
+ * 色分け（スペースタイムキューブの「年齢／行動／感情」の表示モードと同じ色の意味）
  * ------------------------------------------------------------------ */
 function colorDimension(mode) {
   return mode === "age" ? "age" : mode === "activity" ? "activity" : "impression";
@@ -2158,7 +2151,7 @@ function colorDimension(mode) {
 
 function colorKeys(mode) {
   if (mode === "age") return ["C", "H", "U", "Y", "A", "S", "MX", "UN"];
-  if (mode === "activity") return ACTIVITY_TYPES.map((item) => item.id);
+  if (mode === "activity") return activityKeys();
   return IMPRESSION_TYPES.map((item) => item.id);
 }
 

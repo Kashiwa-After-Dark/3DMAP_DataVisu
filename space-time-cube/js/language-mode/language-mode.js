@@ -4,8 +4,6 @@
 import { translateObservationText } from "./observation-translations.js?v=20261029-01";
 
 const UI_ENGLISH = [
-  ["観察対象の感情", "SUBJECT EMOTION"],
-  ["観察者の感情", "OBSERVER FEELING"],
   ["感情の視点", "EMOTION PERSPECTIVE"],
   ["カードデックを表示", "SHOW CARD DECK"],
   ["タイムラインを展開", "EXPAND TIMELINE"],
@@ -66,7 +64,7 @@ const UI_ENGLISH = [
   ["否定的・懸念", "NEGATIVE / CONCERN"],
   ["判定保留", "UNCLASSIFIED"],
   ["行動の色", "ACTIVITY COLORS"],
-  ["観察者印象の色", "IMPRESSION COLORS"],
+  ["感情の色", "IMPRESSION COLORS"],
   ["年齢の色", "AGE COLORS"],
   ["物の記録", "OBJECT"],
   ["形", "SHAPE"],

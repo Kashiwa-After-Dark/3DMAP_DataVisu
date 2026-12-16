@@ -20,7 +20,7 @@ export const AGE_STYLES = Object.freeze({
 export const VISUAL_MODES = Object.freeze([
   { id: "attribute", label: "年齢", description: "色＝年齢、形＝性別・カップル・不明" },
   { id: "activity", label: "行動", description: "色＝行動、形＝性別・カップル・不明" },
-  { id: "impression", label: "観察者印象", description: "色＝観察者印象、形＝性別・カップル・不明" },
+  { id: "impression", label: "感情", description: "色＝感情、形＝性別・カップル・不明" },
 ]);
 
 export function getObservationVisual(memo, mode = "attribute") {

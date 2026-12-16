@@ -1,8 +1,8 @@
 /**
  * ファイル概要: 観察者の感情と観察対象の様子を分けて印象分類を判定する。
  */
-import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=20261029-db1";
-import {storedEmotionId} from '../../../backend/storedEmotion.js?v=20261029-db1';
+import { IMPRESSION_TYPES } from "../../../backend/impressionClassifier.js?v=20261215-saved-filters";
+import {storedEmotionId} from '../../../backend/storedEmotion.js?v=20261215-saved-filters';
 
 export const EMOTION_PERSPECTIVES = Object.freeze([
   { id: "observer", label: "観察者の感情" },
