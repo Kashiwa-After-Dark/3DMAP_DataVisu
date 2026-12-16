@@ -256,9 +256,23 @@ function sankeyPersonProfile(record) {
   return { id: JSON.stringify(key), label, color, order, group, personLane: lane, personStep };
 }
 
-export function buildTerraceSankey(records, catalog, { includeAllPlaces = false, tagLayout = false } = {}) {
+function areaPlaceCode(code) {
+  const prefix = /^([A-Z]+)(?:[-_]?\d+)?$/u.exec(code)?.[1];
+  return prefix ? `${prefix}-00` : code;
+}
+
+export function buildTerraceSankey(records, catalog, {
+  includeAllPlaces = false, tagLayout = false, groupPlaces = false, columnOrder = [0, 1, 2, 3],
+} = {}) {
+  const placeCode = groupPlaces ? areaPlaceCode : (code) => code;
   const places = new Map(catalog.map(({ code, name, color }) =>
     [code, { name: name === `意味名未登録（${code}）` ? "意味名未登録" : name, color }]));
+  if (groupPlaces) {
+    for (const { code, color } of catalog) {
+      const area = placeCode(code);
+      if (!places.has(area)) places.set(area, { name: area, color });
+    }
+  }
   const nodes = new Map(), links = new Map(), paths = new Map();
   const observations = [];
   const put = (stage, key, label, color, order, extra = {}) => {
@@ -266,10 +280,12 @@ export function buildTerraceSankey(records, catalog, { includeAllPlaces = false,
     if (!nodes.has(id)) nodes.set(id, { id, stage, label, color, order, ...extra });
     return id;
   };
-  for (const [code, { name, color }] of places) put(2, code, name, color, Number(placeRank(code)));
+  for (const [code, { name, color }] of places) {
+    if (placeCode(code) === code) put(2, code, name, color, Number(placeRank(code)));
+  }
   for (const record of records) {
     if (record.isObject && (tagLayout || !includeAllPlaces)) continue;
-    const codes = [...new Set(record.placeCodes)];
+    const codes = [...new Set(record.placeCodes.map(placeCode))];
     if (!codes.length) {
       if (!includeAllPlaces) continue;
       codes.push("");
@@ -299,18 +315,20 @@ export function buildTerraceSankey(records, catalog, { includeAllPlaces = false,
     const value = 1 / (codes.length * tags.length * ends.length);
     for (const code of codes) for (const tag of tags) for (const end of ends) {
       const place = places.get(code);
-      const location = put(2, code, place?.name ?? (code ? "意味名未登録" : "場所コードなし"),
+      const location = put(2, code, place?.name ?? (code ? (groupPlaces ? code : "意味名未登録") : "場所コードなし"),
         place?.color ?? "#a6a7a8", Number(placeRank(code)));
       const rank = activityRank(tag);
       const lane = tagLayout ? sankeyActivityLane(record, tag) : null;
       const activity = put(1, tagLayout ? `${tag.id}/${lane}` : tag.id, tag.label, terraceActivityColor(tag.id, tag.label),
         tagLayout ? lane * 100 + rank : rank, { activityTag: tag.id, lane });
       const chain = [person, activity, location, end];
+      // Keep semantic indices for details and filters while connecting visible neighbors.
+      const displayed = columnOrder.map((stage) => chain[stage]);
       const key = JSON.stringify(chain);
       const flow = paths.get(key) ?? { nodes: chain, links: [], observations: [] };
       flow.observations.push(record);
-      for (let index = 0; index < chain.length - 1; index++) {
-        const [source, target] = chain.slice(index, index + 2);
+      for (let index = 0; index < displayed.length - 1; index++) {
+        const [source, target] = displayed.slice(index, index + 2);
         const id = JSON.stringify([source, target]);
         if (!links.has(id)) links.set(id, { id, source, target, value: 0, threads: [] });
         const band = links.get(id);

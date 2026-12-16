@@ -1,6 +1,6 @@
 /** ファイル概要: 保存済みタグでサンキー図を描き、選択時に構成比を表示する。 */
 import { buildTerraceSankey, observationFields, sankeyTrackObservations, summarizeSankeySelection,
-  SANKEY_STAGES } from "./terraceSankeyModel.js?v=20261207-activity-palette";
+  SANKEY_STAGES } from "./terraceSankeyModel.js?v=sankey-column-swap1";
 import { activityText, isEnglish, sankeyNodeText, ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 import { comparisonTrackMatches, impressionPerspective } from "./terraceComparisonModel.js?v=20261202-compare1";
 
@@ -131,7 +131,7 @@ export function sankeyRecordMark(x0, x1, y0, y1, count, widthPerRecord) {
     `L${x1+half},${y1}C${x1+half},${mid} ${x0+half},${mid} ${x0+half},${y0}Z` };
 }
 
-function renderChart(layout, graph, mount, tooltip, details, { allTime, overview, width: viewWidth }) {
+function renderChart(layout, graph, mount, tooltip, details, { allTime, overview, width: viewWidth, columnOrder, onSwap }) {
   const rows = svgNode("g"), defs = svgNode("defs"), base = svgNode("g", { class: "sankey-tag-base" });
   const accents = svgNode("g", { class: "sankey-tag-accents" });
   const chart = svgNode("svg", { class: "sankey-chart sankey-tag-chart" + (overview ? " is-overview" : ""), viewBox: `0 0 ${viewWidth} ${CHART_HEIGHT}`,
@@ -140,13 +140,15 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
   const firstColumn = 184, lastColumn = 831;
   const columns = [firstColumn, 438, 638, lastColumn].map((x) =>
     x + (x - firstColumn) / (lastColumn - firstColumn) * (viewWidth - BASE_CHART_WIDTH));
+  const columnIndex = (stage) => columnOrder.indexOf(stage);
+  const columnX = (stage) => columns[columnIndex(stage)];
   const personShift = [0, 14, 20];
   const nodeOrder = (a, b) => (a.personStep ?? 0) - (b.personStep ?? 0) ||
     a.order - b.order || a.label.localeCompare(b.label, "ja");
   const maxTier = Math.max(1, ...SANKEY_STAGES.map((_, stage) => graph.nodes.filter((node) => node.stage === stage).length));
   const padding = Math.min(12, 260 / maxTier);
   const { nodes, links } = graph.links.length ? layout()
-    .nodeId((node) => node.id).nodeAlign((node) => node.stage).nodeWidth(4).nodePadding(padding)
+    .nodeId((node) => node.id).nodeAlign((node) => columnIndex(node.stage)).nodeWidth(4).nodePadding(padding)
     .nodeSort(nodeOrder)
     .extent([[columns[0], 55], [columns[3] + 4, 607]])(graph) : graph;
   // Center the group/missing bands without stretching their node or link widths.
@@ -187,8 +189,8 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
     return 331 + (y + shift - 331) * yScale;
   };
   const left = (node, y = atY(node, (node.y0 + node.y1) / 2)) => {
-    if (node.stage === 0) return columns[0] + (personShift[node.personLane] ?? 0);
-    if (node.stage !== 3) return columns[node.stage];
+    if (node.stage === 0) return columnX(0) + (personShift[node.personLane] ?? 0);
+    if (node.stage !== 3) return columnX(node.stage);
     return columns[3] + 33 - 67 * ((y - 331) / 290) ** 2;
   };
   const edgeAlong = (node, from, to, inset = 0) => {
@@ -232,8 +234,8 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
     const y0 = atY(source, link.y0), y1 = atY(target, link.y1);
     const x0 = left(source) + 4, x1 = left(target, y1);
     const mid = (x0 + x1) / 2, half = link.width * yScale * Math.min(1, weight / link.value) / 2;
-    const gradientStart = overview ? columns[source.stage] : x0;
-    const gradientEnd = overview ? columns[target.stage] : x1;
+    const gradientStart = overview ? columnX(source.stage) : x0;
+    const gradientEnd = overview ? columnX(target.stage) : x1;
     const key = JSON.stringify([gradientStart, gradientEnd, source.color, target.color]);
     if (!paints.has(key)) {
       const id = "terrace-tag-flow-" + paints.size;
@@ -252,7 +254,7 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
       : `M${x0},${y0-start}C${mid},${y0-start} ${mid},${upper} ${left(target, upper)},${upper}` +
         edgeAlong(target, upper, lower) + `C${mid},${lower} ${mid},${y0+start} ${x0},${y0+start}Z` +
         sankeyBundleGaps(x0, y0, x1, y1, start, half, strands, form === "taper" ? 0.56 : 0.36);
-    return { d, width: half * 2, paint: paints.get(key), stage: source.stage };
+    return { d, width: half * 2, paint: paints.get(key), stage: columnIndex(source.stage) };
   }
   const byLink = new Map(links.map((link) => [link.id, link]));
   function meshFade(stage) {
@@ -358,8 +360,9 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
     }, { stage: item.node?.stage, showPerspectives: options.comparison });
   }
   const lanes = [[ "移動", "Movement" ], [ "行動", "Activity" ], [ "滞在", "Staying" ]];
-  for (const [stage, heading] of SANKEY_STAGES.entries()) {
-    rows.append(svgNode("text", { x: columns[stage], y: 30, class: "sankey-stage-label" }, heading));
+  for (const stage of columnOrder) {
+    const heading = SANKEY_STAGES[stage];
+    rows.append(svgNode("text", { x: columnX(stage), y: 30, class: "sankey-stage-label" }, heading));
     const tier = nodes.filter((node) => node.stage === stage).sort(nodeOrder);
     const labelY = (node) => atY(node, (node.y0 + node.y1) / 2);
     const labelSize = stage === 0 ? 15 : stage === 2 && tier.length > 35 ? 14 : 17;
@@ -414,7 +417,25 @@ function renderChart(layout, graph, mount, tooltip, details, { allTime, overview
       rows.append(category);
     }
   }
-  chart.addEventListener("click", (event) => { if (!event.target.closest(".sankey-node")) clear(true); });
+  for (const index of [0, 1]) {
+    const [first, second] = columnOrder.slice(index, index + 2).map((stage) => stageTitles[stage]);
+    const label = ui(`${first[0]}と${second[0]}を入れ替える`, `Swap ${first[1]} and ${second[1]}`);
+    const x = (columns[index] + columns[index + 1]) / 2;
+    const button = svgNode("g", {
+      class: "sankey-column-swap", "data-swap-column": index, role: "button", tabindex: 0, "aria-label": label,
+    });
+    button.append(svgNode("title", {}, label),
+      svgNode("rect", { x: x - 32, y: 8, width: 64, height: 44, fill: "transparent" }),
+      svgNode("text", { x, y: 30, "aria-hidden": "true" }, "⇄"));
+    button.addEventListener("click", () => onSwap(index));
+    button.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      onSwap(index);
+    });
+    rows.append(button);
+  }
+  chart.addEventListener("click", (event) => { if (!event.target.closest(".sankey-node, .sankey-column-swap")) clear(true); });
   chart.addEventListener("keydown", (event) => { if (event.key === "Escape") clear(true); });
   mount.replaceChildren(chart);
   return {
@@ -634,16 +655,28 @@ export function createTerraceSankey(root) {
   const details = createSankeyDetails(root);
   let library, chart, revision = 0;
   const allTimeCharts = new Map();
+  const columnOrder = [0, 1, 2, 3];
   let currentView;
   const chartWidth = () => {
     const { width, height } = mount.getBoundingClientRect();
     return height > 0 ? Math.max(BASE_CHART_WIDTH, Math.floor(width / height * CHART_HEIGHT)) : BASE_CHART_WIDTH;
   };
   function draw(view, width) {
-    const { sankey, records, catalog, includeAllPlaces, allTime } = view;
-    const graph = buildTerraceSankey(records, catalog, { includeAllPlaces, tagLayout: true });
-    chart = renderChart(sankey, graph, mount, tooltip, details, { allTime, overview: allTime && includeAllPlaces, width });
-    if (allTime) allTimeCharts.set(includeAllPlaces, { ...view, chart });
+    const { sankey, records, catalog, includeAllPlaces, allTime, groupPlaces, cacheKey } = view;
+    const graph = buildTerraceSankey(records, catalog, { includeAllPlaces, tagLayout: true, groupPlaces, columnOrder });
+    chart = renderChart(sankey, graph, mount, tooltip, details, {
+      allTime, overview: allTime && includeAllPlaces, width, columnOrder, onSwap,
+    });
+    if (allTime) allTimeCharts.set(cacheKey, { ...view, chart });
+  }
+  function onSwap(index) {
+    const control = chart.element.querySelector(`[data-swap-column="${index}"]`);
+    const focused = document.activeElement === control;
+    [columnOrder[index], columnOrder[index + 1]] = [columnOrder[index + 1], columnOrder[index]];
+    chart.clear(true);
+    allTimeCharts.clear();
+    draw(currentView, chartWidth());
+    if (focused) chart.element.querySelector(`[data-swap-column="${index}"]`).focus();
   }
   new ResizeObserver(() => {
     if (!chart || !currentView || root.hidden) return;
@@ -661,14 +694,15 @@ export function createTerraceSankey(root) {
     mount.replaceChildren(label);
   }
   return {
-    async update(records, catalog, { includeAllPlaces = false, allTime = false } = {}) {
+    async update(records, catalog, { includeAllPlaces = false, allTime = false, groupPlaces = false } = {}) {
       const current = ++revision;
       chart?.clear();
       chart = null;
       currentView = null;
       tooltip.hidden = true;
       const english = isEnglish();
-      const cached = allTime ? allTimeCharts.get(includeAllPlaces) : null;
+      const cacheKey = `${includeAllPlaces}:${groupPlaces}`;
+      const cached = allTime ? allTimeCharts.get(cacheKey) : null;
       if (cached && cached.records === records && cached.catalog === catalog && cached.english === english && cached.chart.width === chartWidth()) {
         chart = cached.chart;
         currentView = cached;
@@ -681,7 +715,7 @@ export function createTerraceSankey(root) {
         const { sankey } = await library;
         if (allTime) await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (current !== revision) return;
-        currentView = { sankey, records, catalog, includeAllPlaces, allTime, english };
+        currentView = { sankey, records, catalog, includeAllPlaces, allTime, groupPlaces, cacheKey, english };
         draw(currentView, chartWidth());
       } catch (error) {
         library = null;

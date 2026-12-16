@@ -796,6 +796,15 @@
 .sankey-share-group li > span:first-child { overflow-wrap: anywhere; }
 .sankey-share-group strong { margin-inline-start: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sankey-stage-label { fill: #aebbb6; font-size: 17px; text-anchor: middle; dominant-baseline: central; }
+.sankey-column-swap { cursor: pointer; }
+.sankey-column-swap text {
+  fill: #b6dac8;
+  font: 600 22px system-ui, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.sankey-column-swap:is(:hover, :focus-visible) text { fill: #fff; }
 :is(.sankey-dense-band, .sankey-action-band) { fill-opacity: 0.49; }
 :is(.sankey-dense-spine, .sankey-action-spine) { stroke-opacity: 0.54; }
 .sankey-chart.is-filtered :is(.sankey-dense-base, .sankey-action-base) { opacity: 0.17; }

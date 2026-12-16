@@ -34,7 +34,9 @@ test("focused model startup adds the period-filtered people demo without opening
   assert.doesNotMatch(css.match(/\.people-period-control \{[^}]+\}/)[0], /border|background|box-shadow/);
   assert.match(html, /data-map-view="sankey" aria-label="サンキー図" aria-pressed="false"/);
   assert.match(js, /createTerraceSankey/);
-  assert.match(html, /import\("\.\/js\/modelOnly\.js/);
+  assert.match(html, /import\("\.\/js\/sankeyPage\.js/);
+  const sankeyPage = await readFile(new URL("../js/sankeyPage.js", import.meta.url), "utf8");
+  assert.doesNotMatch(sankeyPage, /loadTerraceModel|createTerraceView|createPeopleDemo/);
 });
 
 test("startup exposes download and local preparation as distinct stages", async () => {

@@ -9,7 +9,7 @@ import { ui } from "./terraceLanguage.js?v=20261215-wd-place-codes";
 
 const PERIODS = ["18–20", "20–22", "22–24"];
 
-export function bindPeoplePeriodControls({ people, impressionCloud, placePins, getOverhead, sankey, records, catalog, surveyRecords,
+export function bindPeoplePeriodControls({ people, impressionCloud, placePins, getOverhead = () => null, sankey, records, catalog, surveyRecords,
   onDetailsProgress = () => {}, onManualChange = () => {} }) {
   const timeline = document.querySelector(".people-period-control");
   const buttons = [...timeline.querySelectorAll("[data-people-period]")];
@@ -20,6 +20,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
   const allTimeButton = document.querySelector("#sankey-all-time");
   const mapAllTimeButton = document.querySelector("#map-all-time");
   const allDataButton = document.querySelector("#sankey-all-data");
+  const placeLevelButton = document.querySelector("#sankey-place-level");
   let selectedPeriod = 0;
   let elapsed = 0;
   let lastFrame = null;
@@ -27,7 +28,8 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
   let chartPaused = true;
   let allTime = false;
   let mapAllTime = false;
-  let allData = false;
+  let allData = true;
+  let groupPlaces = true;
   let surveyCatalog;
   let mode = "3d";
   let peoplePeriod = null;
@@ -45,7 +47,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
   const isPaused = () => isAllTime() || (mode === "sankey" ? chartPaused : paused);
 
   function renderCounts() {
-    const data = mode !== "sankey" ? terraceCounts : !allData ? chartCounts
+    const data = mode !== "sankey" ? terraceCounts : !(groupPlaces || allData) ? chartCounts
       : (surveyCounts ??= timelineObservationCounts(surveyRecords, { peopleOnly: true }));
     if (data === renderedCounts) return;
     renderedCounts = data;
@@ -79,13 +81,14 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
     }
     overhead?.inspection.setContext({ mode, periodIndex: mapPeriod, records: mapRecords, catalog });
     if (mode === "sankey") {
-      const period = `${allData}:${allTime ? "all" : selectedPeriod}`;
+      const showAllAreas = groupPlaces || allData;
+      const period = `${allData}:${groupPlaces}:${allTime ? "all" : selectedPeriod}`;
       if (chartPeriod !== period) {
-        const scopeRecords = allData ? surveyRecords : records;
-        const chartRecords = allTime ? scopeRecords : allData
+        const scopeRecords = showAllAreas ? surveyRecords : records;
+        const chartRecords = allTime ? scopeRecords : showAllAreas
           ? filterTerraceObservations(scopeRecords, String(selectedPeriod)) : selected;
-        const chartCatalog = allData ? (surveyCatalog ??= buildPlaceCatalog(surveyRecords)) : catalog;
-        chartReady = sankey.update(chartRecords, chartCatalog, { includeAllPlaces: allData, allTime });
+        const chartCatalog = showAllAreas ? (surveyCatalog ??= buildPlaceCatalog(surveyRecords)) : catalog;
+        chartReady = sankey.update(chartRecords, chartCatalog, { includeAllPlaces: showAllAreas, allTime, groupPlaces });
         chartPeriod = period;
       }
       return chartReady;
@@ -136,10 +139,20 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
     buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(!full && index === selectedPeriod)));
     mapAllTimeButton.setAttribute("aria-pressed", String(mapAllTime));
     allTimeButton.setAttribute("aria-pressed", String(allTime));
-    allDataButton.setAttribute("aria-pressed", String(allData));
+    renderPlaceControls();
     pause.disabled = full;
     renderProgress();
     if (render) return renderMode(initial);
+  }
+
+  function renderPlaceControls() {
+    allDataButton.hidden = groupPlaces;
+    allDataButton.textContent = !groupPlaces && allData ? ui("デッキに絞る", "Deck only") : ui("全エリア", "All areas");
+    placeLevelButton.textContent = groupPlaces ? ui("エリア表記", "Area labels") : ui("場所表記", "Place labels");
+    placeLevelButton.setAttribute("aria-label", groupPlaces
+      ? ui("特定の場所ごとに表示", "Show specific places")
+      : ui("場所をエリア単位で表示", "Group places by area"));
+    placeLevelButton.setAttribute("aria-pressed", String(groupPlaces));
   }
 
   function renderPause() {
@@ -188,6 +201,11 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
     onManualChange();
     setSankeyScope({ allTime, allData: !allData });
   });
+  placeLevelButton.addEventListener("click", () => {
+    onManualChange();
+    groupPlaces = !groupPlaces;
+    renderPeriod();
+  });
   pause.addEventListener("click", () => {
     onManualChange();
     if (mode === "sankey") chartPaused = !chartPaused;
@@ -211,6 +229,7 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
       renderCounts();
       renderMinimize();
       mapAllTimeButton.textContent = ui("全時間", "All times");
+      renderPlaceControls();
       renderPause();
       if (mode === "3d") void impressionCloud.update(filterTerraceObservations(records, String(selectedPeriod)));
       else cloudLanguageDirty = true;
@@ -242,8 +261,8 @@ export function bindPeoplePeriodControls({ people, impressionCloud, placePins, g
       lastFrame = null;
       sankey.show(mode === "sankey");
       renderPause();
-      people.setVisible(mode === "3d");
-      placePins.setVisible(mode === "3d");
+      people?.setVisible(mode === "3d");
+      placePins?.setVisible(mode === "3d");
       return renderPeriod(true, initial);
     },
     setPeriod,

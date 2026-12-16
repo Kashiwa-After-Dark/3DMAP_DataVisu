@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Kiwi+Maru&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./style.css?v=sankey-steady-timeline1" />
+    <link rel="stylesheet" href="./style.css?v=sankey-column-swap1" />
     <link rel="stylesheet" href="../space-time-cube/research-chrome.css?v=research-text-nav1" />
     <script type="importmap">
       {
@@ -96,7 +96,8 @@
         </div>
         <div class="sankey-controls" role="group" aria-label="サンキー図の表示">
           <button type="button" id="sankey-all-time" aria-pressed="false">全時間</button>
-          <button type="button" id="sankey-all-data" aria-pressed="false" title="デッキ以外も含めた調査記録を表示">すべてのデータ</button>
+          <button type="button" id="sankey-place-level" aria-label="場所をエリア単位で表示" aria-pressed="true">エリア表記</button>
+          <button type="button" id="sankey-all-data" hidden>全エリア</button>
         </div>
       </footer>
       <section id="terrace-compare" aria-labelledby="terrace-compare-title" hidden></section>
@@ -189,7 +190,7 @@
       </button>
     </dialog>
     <script type="module">
-      import("./js/modelOnly.js?v=research-compact1").catch((error) => {
+      import("./js/sankeyPage.js?v=sankey-scope-hidden1").catch((error) => {
         console.error("Terrace startup failed", error);
         document.querySelector("#load-state").classList.add("is-error");
         document.querySelector("#load-state").hidden = false;
